@@ -9,11 +9,15 @@
         ShowInTaskbar="False"
         ShowActivated="False"
         WindowStartupLocation="Manual">
-    <Grid x:Name="Root" Background="Transparent" ClipToBounds="True">
-        <Image x:Name="MeterImage"
-               Stretch="Fill"
-               SnapsToDevicePixels="True"
-               UseLayoutRounding="False"
-               MouseDown="MeterImage_MouseDown" />
+    <Grid x:Name="Root"
+      Background="#FFFF0000"
+      ClipToBounds="True">
+
+    <TextBlock Text="TASKBAR METER TEST"
+               Foreground="White"
+               FontSize="16"
+               FontWeight="Bold"
+               HorizontalAlignment="Center"
+               VerticalAlignment="Center"/>
     </Grid>
 </Window>

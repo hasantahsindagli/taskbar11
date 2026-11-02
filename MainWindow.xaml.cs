@@ -34,15 +34,15 @@ namespace TaskbarMeterBand
             Width = Math.Max(40, _settings.ContentWidth());
             Height = 48;
             _hostOptions = new TaskbarContentHostOptions
-            {
-                PreferredWidth = Width,
-                PreferredHeight = Height,
-                Placement = TaskbarContentPlacement.BeforeNotificationArea,
-                TrackTaskbarButtons = true,
-                TrackNotificationArea = true,
-                LayoutRefreshInterval = TimeSpan.FromMilliseconds(500),
-                HighRefreshRateMode = false
-            };
+{
+    PreferredWidth = Width,
+    PreferredHeight = Height,
+    Placement = TaskbarContentPlacement.BeforeNotificationArea,
+    TrackTaskbarButtons = true,
+    TrackNotificationArea = true,
+    LayoutRefreshInterval = TimeSpan.FromMilliseconds(500),
+    HighRefreshRateMode = false
+};
 
             TaskbarHost = new TaskbarContentHost(this, Root, _hostOptions);
             TaskbarHost.TaskbarWindowRecreated += (_, __) => RequestRecreate("Explorer görev çubuğu yeniden oluşturuldu");
