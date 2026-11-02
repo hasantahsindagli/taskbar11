@@ -139,7 +139,8 @@ namespace TaskbarMeterBand
                 meter.RenderFrame(g, width, height, scale, transparent);
 
             BitmapData data = _bitmap.LockBits(
-                new Rectangle(0, 0, width, height), ImageLockMode.ReadOnly, PixelFormat.Format32bppPArgb);
+                new Rectangle(0, 0, width, height), ImageLockMode.ReadOnly,
+System.Drawing.Imaging.PixelFormat.Format32bppPArgb);
             try
             {
                 int rowBytes = width * 4;
@@ -169,7 +170,7 @@ namespace TaskbarMeterBand
                 _bitmap?.Dispose();
                 _width = width;
                 _height = height;
-                _bitmap = new Bitmap(width, height, PixelFormat.Format32bppPArgb);
+                _bitmap = new Bitmap(width, height, System.Drawing.Imaging.PixelFormat.Format32bppPArgb);
                 _pixels = new byte[width * height * 4];
             }
             _scale = scale;
