@@ -40,7 +40,7 @@ namespace TaskbarMeterBand
 
         public HostContext()
         {
-            Log.Write("Sürüm: v6 (Win10 + Win11); işletim sistemi=" + (OsInfo.IsWindows11 ? "Windows 11" : "Windows 10") + "; v5 özellikleri (ses sessize alma + tepsi çift tık + icon1/icon2) korunuyor; klasör=" + AppDomain.CurrentDomain.BaseDirectory);
+            Log.Write("Sürüm: v7 (Win10 + Win11; sıra numarası, bant konumu/yüksekliği, bar dolum yönü); işletim sistemi=" + (OsInfo.IsWindows11 ? "Windows 11" : "Windows 10") + "; v5 özellikleri (ses sessize alma + tepsi çift tık + icon1/icon2) korunuyor; klasör=" + AppDomain.CurrentDomain.BaseDirectory);
             _miShow = new ToolStripMenuItem("Bandı göster");
             _miShow.Click += (s, e) => SetHidden(!_s.BandHidden);
 
@@ -195,39 +195,65 @@ namespace TaskbarMeterBand
             var scan = _scanner.Last;
             if (scan == null) { Status("Win11: görev çubuğu ölçümü bekleniyor"); return; }
 
-            float scale = Math.Max(1f, rh / 48f);
+            float scale = _meter.CurrentScale();
+            if (scale <= 0f) scale = 1f;
 
-            // Ekran koordinatlarını görev çubuğu istemci koordinatına çevir
-            int leftEdge, rightEdge;
-            if (scan.Ok)
+            // Bant yüksekliği: ilk çalıştırmada görev çubuğundan hesaplanıp ayara yazılır (96 dpi pikseli olarak);
+            // kullanıcı Genel ayarlardan değiştirebilir, 0 yazarsa yeniden hesaplanır.
+            if (_s.BandHeight <= 0)
             {
-                Native.RECT a = new Native.RECT { Left = scan.ButtonsRight, Top = 0, Right = scan.ButtonsRight, Bottom = 0 };
-                Native.MapWindowPoints(IntPtr.Zero, tray, ref a, 2);
-                leftEdge = a.Left;
+                _s.BandHeight = Math.Round(rh / scale);
+                _s.Save();
+                Log.Write("Bant yüksekliği otomatik hesaplandı: " + _s.BandHeight + " (görev çubuğu " + rh + " px, ölçek " + scale + ")");
+            }
+            int bh = Math.Max(8, Math.Min(rh, (int)Math.Round(_s.BandHeight * scale)));
+            int y = (rh - bh) / 2;
+
+            // Ekran koordinatını görev çubuğu istemci koordinatına çevir
+            Func<int, int> cx = sx =>
+            {
+                Native.RECT p = new Native.RECT { Left = sx, Top = 0, Right = sx, Bottom = 0 };
+                Native.MapWindowPoints(IntPtr.Zero, tray, ref p, 2);
+                return p.Left;
+            };
+
+            // Bildirim alanının sol ucu (sağ yerleşim için sağ sınır; sola dayalı görev çubuğunda sol yerleşim için de)
+            int trayEdge = scan.TrayLeft > 0 ? cx(scan.TrayLeft) : rw - (int)(300 * scale);
+
+            bool left = _s.BandPosition == BandSide.Sol;
+            int regionL, regionR;
+            if (!left)
+            {
+                // Eski davranış: düğmelerin sağ ucu ile bildirim alanı arası, bildirim alanına yaslı
+                regionL = scan.Ok ? cx(scan.ButtonsRight) : rw / 2 + (int)(200 * scale);
+                regionR = trayEdge;
+            }
+            else if (scan.Centered && scan.StartLeft > 0)
+            {
+                // Ortalı simgeler: sol uç ile Başlat arası boşluk (varsa Widgets düğmesinin sağından başlar)
+                regionL = scan.WidgetsRight > 0 ? cx(scan.WidgetsRight) : 0;
+                regionR = cx(scan.StartLeft);
+            }
+            else if (!scan.Centered && scan.Ok)
+            {
+                // Sola dayalı simgeler: boş alanın sol ucu, yani uygulama düğmelerinin hemen sağı
+                regionL = cx(scan.ButtonsRight);
+                regionR = trayEdge;
             }
             else
             {
-                // UI Automation sonuç vermediyse varsayılan: ortadaki düğme grubunun sağında makul bir pay bırak
-                leftEdge = rw / 2 + (int)(200 * scale);
+                regionL = 0;
+                regionR = rw / 2 - (int)(200 * scale);
             }
-            if (scan.TrayLeft > 0)
-            {
-                Native.RECT b = new Native.RECT { Left = scan.TrayLeft, Top = 0, Right = scan.TrayLeft, Bottom = 0 };
-                Native.MapWindowPoints(IntPtr.Zero, tray, ref b, 2);
-                rightEdge = b.Left;
-            }
-            else
-            {
-                rightEdge = rw - (int)(300 * scale);
-            }
+            regionL = Math.Max(0, regionL);
 
             int gap = Math.Max(2, rh / 16);
-            int avail = rightEdge - gap - leftEdge;
+            int avail = left ? regionR - regionL - 2 * gap : regionR - gap - regionL;
             int desired = _meter.DesiredWidth();
             int w = Math.Min(desired, avail);
 
-            string state = string.Format("Win11 yerleşim: görevÇubuğu={0}x{1} düğmeSağ={2} bildirimSol={3} boşluk={4} istenen={5} kısıldı={6} ölçümTamam={7}",
-                rw, rh, leftEdge, rightEdge, avail, desired, desired > avail, scan.Ok);
+            string state = string.Format("Win11 yerleşim: konum={0} görevÇubuğu={1}x{2} bölge=({3}..{4}) boşluk={5} istenen={6} kısıldı={7} yükseklik={8} ölçümTamam={9}",
+                left ? "sol" : "sağ", rw, rh, regionL, regionR, avail, desired, desired > avail, bh, scan.Ok);
 
             if (w < 20)
             {
@@ -242,22 +268,22 @@ namespace TaskbarMeterBand
                 return;
             }
 
-            int x = rightEdge - gap - w;
+            int x = left ? regionL + gap : regionR - gap - w;
 
             // Başka bir çocuk pencere (XAML köprüsü vb.) bandın üstüne çıktıysa tekrar en üste al
             if (Native11.GetWindow(tray, Native11.GW_CHILD) != h)
                 Native.SetWindowPos(h, IntPtr.Zero, 0, 0, 0, 0,
                     Native11.SWP_NOMOVE | Native11.SWP_NOSIZE | Native.SWP_NOACTIVATE);
 
-            string geo = x + "," + w + "," + rh;
+            string geo = x + "," + y + "," + w + "," + bh;
             if (newlyEmbedded || _hidden11 || geo != _lastGeo)
             {
                 _lastGeo = geo;
                 _hidden11 = false;
-                Native.SetWindowPos(h, IntPtr.Zero, x, 0, w, rh, Native.SWP_NOACTIVATE | Native.SWP_SHOWWINDOW);
+                Native.SetWindowPos(h, IntPtr.Zero, x, y, w, bh, Native.SWP_NOACTIVATE | Native.SWP_SHOWWINDOW);
             }
 
-            state += string.Format(" bant=({0},0,{1},{2})", x, w, rh);
+            state += string.Format(" bant=({0},{1},{2},{3})", x, y, w, bh);
             if (state != _lastLayout)
             {
                 _lastLayout = state;

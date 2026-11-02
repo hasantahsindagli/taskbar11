@@ -29,3 +29,10 @@ WINDOWS 11 (v6)
   - Bosluk 20 px'ten azsa gosterge gizlenir, bosluk acilinca kendiliginden geri gelir.
   - Yalnizca ana monitordeki gorev cubugu desteklenir.
   - Sorun olursa Setting\log.txt icindeki "Win11 olcum" ve "Win11 yerlesim" satirlarini gonderin.
+
+YENI AYARLAR (v7)
+  - Gosterge sekmesi > Alan > "Sira numarasi": kucuk sayi daha solda (1 = en solda, 3 = en sagda). Bandin sagda/solda olmasindan bagimsizdir.
+  - Genel > Duzen > "Bandin gorev cubugundaki konumu" (yalniz Win11): Sagda (varsayilan) veya Solda.
+    Solda: simgeler ortaliysa sol uc ile Baslat arasi (Widgets varsa onun sagi); sola dayaliysa uygulama dugmelerinin hemen sagi.
+  - Genel > Duzen > "Bant yuksekligi" (yalniz Win11): ilk calistirmada gorev cubugundan hesaplanir, degistirilebilir; 0 = yeniden hesapla.
+  - Hiz gostergesi > Bar > "Bar dolum yonu": Sagdan sola (mevcut, bar sag uca yasli) veya Soldan saga.

@@ -112,6 +112,9 @@ namespace TaskbarMeterBand
             return _cachedScale;
         }
 
+        /// <summary>Pencerenin geçerli DPI ölçeği (1.0 = 96 dpi).</summary>
+        public float CurrentScale() { return GetScale(); }
+
         /// <summary>Gömme sonrası DPI yeniden okunsun.</summary>
         public void ResetScale()
         {
@@ -403,7 +406,7 @@ namespace TaskbarMeterBand
             float bestDist = float.MaxValue;
             using (var g = Graphics.FromHwnd(Handle))
             {
-                foreach (var slot in _s.Slots)
+                foreach (var slot in _s.OrderedSlots())
                 {
                     if (!slot.Enabled) continue;
                     if (!first) x0 += (float)_s.Spacing * k;
@@ -453,7 +456,7 @@ namespace TaskbarMeterBand
             float centerY = h / 2f;
             float x0 = 0;
             bool first = true;
-            foreach (var slot in _s.Slots)
+            foreach (var slot in _s.OrderedSlots())
             {
                 if (!slot.Enabled) continue;
                 if (!first) x0 += (float)_s.Spacing * k;
@@ -492,7 +495,9 @@ namespace TaskbarMeterBand
             if (slot.ShowBar && ratio > 0 && bl > 0 && bt > 0)
             {
                 float w = Math.Max(bl * (float)ratio, 1f);
-                float x = x0 + (float)slot.BarX * k + bl - w;
+                // Ses göstergesi her zaman eski gibi sağ uca yaslı; hız göstergelerinde yön ayarı geçerli
+                bool ltr = slot.Kind != MeterKind.Ses && slot.BarFill == BarFillDir.SoldanSaga;
+                float x = ltr ? x0 + (float)slot.BarX * k : x0 + (float)slot.BarX * k + bl - w;
                 float y = centerY + (float)slot.BarY;
                 float radius = bt / 2f * (float)Math.Max(0, Math.Min(100, slot.BarRadius)) / 100f;
                 using (var path = RoundRect(new RectangleF(x, y, w, bt), radius))

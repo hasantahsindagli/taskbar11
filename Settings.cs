@@ -20,6 +20,12 @@ namespace TaskbarMeterBand
     // Sıra önemli: TextAlignConverter.Names ile aynı olmalı
     public enum TextAlignment { Sola, Ortala, Saga }
 
+    // Sıra önemli: BandSideConverter.Names ile aynı olmalı (0 = eski davranış)
+    public enum BandSide { Sag, Sol }
+
+    // Sıra önemli: BarFillConverter.Names ile aynı olmalı (0 = eski davranış: bar sağ uca yaslı, sola doğru dolar)
+    public enum BarFillDir { SagdanSola, SoldanSaga }
+
     internal static class ColorUtil
     {
         public static Color Parse(string hex, Color fallback)
@@ -110,6 +116,18 @@ namespace TaskbarMeterBand
         public SpeedUnitConverter() : base(typeof(SpeedUnit), Names) { }
     }
 
+    public class BandSideConverter : NamedEnumConverter
+    {
+        public static readonly string[] Names = { "Sağda (bildirim alanının solunda)", "Solda" };
+        public BandSideConverter() : base(typeof(BandSide), Names) { }
+    }
+
+    public class BarFillConverter : NamedEnumConverter
+    {
+        public static readonly string[] Names = { "Sağdan sola (mevcut)", "Soldan sağa" };
+        public BarFillConverter() : base(typeof(BarFillDir), Names) { }
+    }
+
     public class TextAlignConverter : NamedEnumConverter
     {
         public static readonly string[] Names = { "Sola", "Ortala", "Sağa" };
@@ -166,6 +184,9 @@ namespace TaskbarMeterBand
         // ---- Alan ----
         [Category(Cat.Alan), DisplayName("Genişlik (piksel)")]
         public double CellWidth { get; set; } = 110;
+
+        [Category(Cat.Alan), DisplayName("Sıra numarası (küçük sayı daha solda: 1 = en solda, 3 = en sağda)")]
+        public int SortOrder { get; set; } = 0;   // 0 = henüz atanmadı; AppSettings.Load/Defaults atar
 
         // ---- Yazı ----
         [Category(Cat.Yazi), DisplayName("Font"), TypeConverter(typeof(FontNameConverter))]
@@ -328,6 +349,9 @@ namespace TaskbarMeterBand
                 (int)Math.Round(a.B + (b.B - a.B) * u));
         }
 
+        [Category(Cat.Bar), DisplayName("Bar dolum yönü (yalnızca internet hızı göstergeleri)"), TypeConverter(typeof(BarFillConverter))]
+        public BarFillDir BarFill { get; set; } = BarFillDir.SagdanSola;
+
         [Category(Cat.Bar), DisplayName("Bar uzunluğu")]
         public double BarLength { get; set; } = 100;
 
@@ -375,7 +399,7 @@ namespace TaskbarMeterBand
         // ---- Duruma göre gizlenen ayarlar ----
 
         static readonly string[] NetProps = { nameof(Unit), nameof(ShowUnit), nameof(Decimals), nameof(Limit), nameof(ClampText) };
-        static readonly string[] BarProps = { nameof(BarColor), nameof(BarLength), nameof(BarThickness), nameof(BarRadius), nameof(BarX), nameof(BarY) };
+        static readonly string[] BarProps = { nameof(BarColor), nameof(BarLength), nameof(BarThickness), nameof(BarRadius), nameof(BarX), nameof(BarY), nameof(BarFill) };
         static readonly string[] RainbowProps = { nameof(Rainbow1), nameof(Rainbow2), nameof(Rainbow3), nameof(RainbowGlowRadius), nameof(RainbowGlowStrength), nameof(Rainbow1Pct), nameof(Rainbow2Pct), nameof(Rainbow3Pct) };
         static readonly string[] PeakProps = { nameof(PeakColor), nameof(PeakSensitivity), nameof(PeakGlowRadius), nameof(PeakGlowStrength) };
         static readonly string[] GlowProps = { nameof(GlowRadius), nameof(GlowStrength) };
@@ -384,6 +408,7 @@ namespace TaskbarMeterBand
         {
             if (Kind == MeterKind.Ses && NetProps.Contains(name)) return true;
             if (!ShowBar && BarProps.Contains(name)) return true;
+            if (Kind == MeterKind.Ses && name == nameof(BarFill)) return true;
             if (Kind != MeterKind.Ses && (name == nameof(RainbowEnabled) || RainbowProps.Contains(name))) return true;
             if (!RainbowEnabled && RainbowProps.Contains(name)) return true;
             if (Kind != MeterKind.Ses && (name == nameof(PeakEnabled) || PeakProps.Contains(name))) return true;
@@ -439,6 +464,12 @@ namespace TaskbarMeterBand
         [Category(Cat.Duzen), DisplayName("Referans yükseklik (piksel) - dikey konumlar bunun ortasına göre")]
         public double RefHeight { get; set; } = 40;
 
+        [Category(Cat.Duzen), DisplayName("Bandın görev çubuğundaki konumu (yalnızca Windows 11)"), TypeConverter(typeof(BandSideConverter))]
+        public BandSide BandPosition { get; set; } = BandSide.Sag;
+
+        [Category(Cat.Duzen), DisplayName("Bant yüksekliği (piksel, yalnızca Windows 11; ilk çalıştırmada otomatik hesaplanır, hata olursa değiştirin; 0 = yeniden hesapla)")]
+        public double BandHeight { get; set; } = 0;
+
         [Category(Cat.Gorunum), DisplayName("Arka planı şeffaf yap (gerçek şeffaflık; ClearType kapanır, yazı gri tonlamalı yumuşatılır)")]
         public bool TransparentBackground { get; set; } = false;
 
@@ -461,9 +492,9 @@ namespace TaskbarMeterBand
 
         static SlotSettings[] Defaults() => new[]
         {
-            new SlotSettings { Kind = MeterKind.Ses,     BarColorHex = "#22C55E", Decimals = 0 },
-            new SlotSettings { Kind = MeterKind.Indirme, BarColorHex = "#2196F3" },
-            new SlotSettings { Kind = MeterKind.Yukleme, BarColorHex = "#C026D3" },
+            new SlotSettings { Kind = MeterKind.Ses,     BarColorHex = "#22C55E", Decimals = 0, SortOrder = 1 },
+            new SlotSettings { Kind = MeterKind.Indirme, BarColorHex = "#2196F3", SortOrder = 2 },
+            new SlotSettings { Kind = MeterKind.Yukleme, BarColorHex = "#C026D3", SortOrder = 3 },
         };
 
         /// <summary>Seçili (etkin) göstergelerin tek ortak alanda kapladığı toplam genişlik.</summary>
@@ -481,6 +512,13 @@ namespace TaskbarMeterBand
             return Math.Max(w, 40);
         }
 
+        /// <summary>Etkin göstergeler soldan sağa çizim sırasıyla: sıra numarası küçük olan solda. Eşitse sekme sırası.</summary>
+        public List<SlotSettings> OrderedSlots()
+        {
+            return Slots.Select((s, i) => new { s, i }).Where(x => x.s.Enabled)
+                .OrderBy(x => x.s.SortOrder).ThenBy(x => x.i).Select(x => x.s).ToList();
+        }
+
         // Explorer içindeki tek ortak ayar nesnesi
         public static AppSettings Current { get; } = Load();
 
@@ -496,7 +534,12 @@ namespace TaskbarMeterBand
                     {
                         var s = (AppSettings)new DataContractSerializer(typeof(AppSettings)).ReadObject(r);
                         if (s != null && s.Version == CurrentVersion && s.Slots != null && s.Slots.Length == 3)
+                        {
+                            // Eski ayar dosyalarında sıra numarası yok (0): eski görünümü korumak için Ses=1, İndirme=2, Yükleme=3
+                            for (int i = 0; i < s.Slots.Length; i++)
+                                if (s.Slots[i].SortOrder == 0) s.Slots[i].SortOrder = i + 1;
                             return s;
+                        }
                     }
                 }
             }

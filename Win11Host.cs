@@ -55,6 +55,9 @@ namespace TaskbarMeterBand
         public bool Ok;            // UI Automation ile en az bir görev düğmesi bulundu
         public int ButtonsRight;   // Başlat + sabitlenmiş/açık uygulama düğmelerinin sağ ucu
         public int TrayLeft;       // bildirim alanının sol ucu (0 = bilinmiyor)
+        public bool Centered;      // görev çubuğu simgeleri ortalı mı (false = sola dayalı)
+        public int StartLeft;      // Başlat düğmesinin sol ucu (0 = bulunamadı)
+        public int WidgetsRight;   // Başlat'ın solundaki Widgets düğmesinin sağ ucu (0 = yok)
         public string Note;        // log için özet
     }
 
@@ -182,6 +185,18 @@ namespace TaskbarMeterBand
                 if (IsTrayId(it.Aid) && (uiaTrayLeft == 0 || it.L < uiaTrayLeft)) uiaTrayLeft = it.L;
             int trayLeft = (hwndLeft > 0 && uiaTrayLeft > 0) ? Math.Min(hwndLeft, uiaTrayLeft) : Math.Max(hwndLeft, uiaTrayLeft);
 
+            int startLeft = 0, widgetsRight = 0;
+            foreach (var it in items)
+            {
+                if (it.Aid == "StartButton") startLeft = it.L;
+                else if (it.Aid == "WidgetsButton") widgetsRight = it.R;
+            }
+            if (startLeft > 0 && widgetsRight > startLeft) widgetsRight = 0;   // Widgets Başlat'ın solunda değilse yok say
+            bool centered;
+            object al = Registry.GetValue(@"HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced", "TaskbarAl", null);
+            if (al is int) centered = (int)al != 0;
+            else centered = startLeft > 0 && startLeft > tr.Left + trayW / 4;
+
             // Düğme grubunun sağ ucu: kapsayıcılar (çok geniş öğeler) ve bildirim alanı hariç
             int buttonsRight = 0, used = 0;
             int limit = trayLeft > 0 ? trayLeft : tr.Left + (int)(trayW * 0.75);
@@ -203,8 +218,11 @@ namespace TaskbarMeterBand
                 Ok = used > 0,
                 ButtonsRight = buttonsRight,
                 TrayLeft = trayLeft,
-                Note = string.Format("öğe={0} düğme={1} düğmeSağ={2} bildirimSol={3} (pencere={4}, uia={5}) görevÇubuğu=({6}..{7}){8}",
-                    items.Count, used, buttonsRight, trayLeft, hwndLeft, uiaTrayLeft, tr.Left, tr.Right, sb)
+                Centered = centered,
+                StartLeft = startLeft,
+                WidgetsRight = widgetsRight,
+                Note = string.Format("öğe={0} düğme={1} düğmeSağ={2} bildirimSol={3} (pencere={4}, uia={5}) görevÇubuğu=({6}..{7}) ortalı={8} başlatSol={9} widgetSağ={10}{11}",
+                    items.Count, used, buttonsRight, trayLeft, hwndLeft, uiaTrayLeft, tr.Left, tr.Right, centered, startLeft, widgetsRight, sb)
             };
         }
     }
