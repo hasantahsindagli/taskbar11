@@ -82,19 +82,11 @@ namespace TaskbarMeterBand
             RenderMeter();
         }
 
-        private void RequestRecreate(string reason)
-        {
-            Log.Write("Taskbar host yeniden kurulacak: " + reason);
-            Dispatcher.BeginInvoke(new Action(() => RecreateRequested?.Invoke(this, EventArgs.Empty)));
-			Log.Write($"MeterImage: {MeterImage.ActualWidth}x{MeterImage.ActualHeight}");
-
-ImageSource frame = _renderer.Render(
-    _meter, width, height, (float)dpi.DpiScaleX,
-    _settings.TransparentBackground);
-
-Log.Write($"Renderer: {frame.Width}x{frame.Height}");
-			
-        }
+private void RequestRecreate(string reason)
+{
+    Log.Write("Taskbar host yeniden kurulacak: " + reason);
+    Dispatcher.BeginInvoke(new Action(() => RecreateRequested?.Invoke(this, EventArgs.Empty)));
+}
 
         private void RenderMeter()
         {
@@ -112,6 +104,40 @@ Log.Write($"Renderer: {frame.Width}x{frame.Height}");
                     MeterImage.Source = frame;
             }
             catch (Exception ex) { Log.Write("WPF render hatası: " + ex); }
+			
+private void RenderMeter()
+{
+    if (!IsLoaded || MeterImage.ActualWidth <= 0 || MeterImage.ActualHeight <= 0)
+        return;
+
+    try
+    {
+        DpiScale dpi = VisualTreeHelper.GetDpi(MeterImage);
+
+        int width = Math.Max(1, (int)Math.Ceiling(
+            MeterImage.ActualWidth * dpi.DpiScaleX));
+
+        int height = Math.Max(1, (int)Math.Ceiling(
+            MeterImage.ActualHeight * dpi.DpiScaleY));
+
+        Log.Write($"MeterImage: {MeterImage.ActualWidth}x{MeterImage.ActualHeight}");
+
+        ImageSource frame = _renderer.Render(
+            _meter, width, height, (float)dpi.DpiScaleX,
+            _settings.TransparentBackground);
+
+        Log.Write($"Renderer: {frame.Width}x{frame.Height}");
+
+        if (!ReferenceEquals(MeterImage.Source, frame))
+            MeterImage.Source = frame;
+    }
+    catch (Exception ex)
+    {
+        Log.Write("WPF render hatası: " + ex);
+    }
+}			
+			
+			
         }
 
         private void MeterImage_MouseDown(object sender, MouseButtonEventArgs e)
