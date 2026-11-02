@@ -1,32 +1,26 @@
-
-name: Build TaskbarMeter Win11
+name: build
 
 on:
-  workflow_dispatch:
   push:
     branches: [ main ]
+  pull_request:
+  workflow_dispatch:
 
 jobs:
   build:
     runs-on: windows-latest
-
     steps:
-      - name: Checkout
-        uses: actions/checkout@v4
+      - uses: actions/checkout@v4
 
-      - name: Install .NET 10
-        uses: actions/setup-dotnet@v4
+      - uses: actions/setup-dotnet@v4
         with:
-          dotnet-version: '10.0.x'
+          dotnet-version: 8.0.x
 
-      - name: Restore
-        run: dotnet restore TaskbarMeter.Win11.csproj
+      - name: Derle (net48, Win10 + Win11)
+        run: dotnet build TaskbarMeter.csproj -c Release -o out
 
-      - name: Build
-        run: dotnet publish TaskbarMeter.Win11.csproj -c Release -r win-x64 --self-contained false -o publish
-
-      - name: Upload EXE
-        uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v4
         with:
-          name: TaskbarMeter-Win11
-          path: publish/
+          name: TaskbarMeter
+          path: out/TaskbarMeter.exe
+          if-no-files-found: error
