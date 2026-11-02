@@ -110,24 +110,17 @@ namespace TaskbarMeterBand
             if (!IsLoaded ||
                 MeterImage.ActualWidth <= 0 ||
                 MeterImage.ActualHeight <= 0)
-            {
                 return;
-            }
 
             try
             {
                 DpiScale dpi = VisualTreeHelper.GetDpi(MeterImage);
 
-                int width = Math.Max(
-                    1,
+                int width = Math.Max(1,
                     (int)Math.Ceiling(MeterImage.ActualWidth * dpi.DpiScaleX));
 
-                int height = Math.Max(
-                    1,
+                int height = Math.Max(1,
                     (int)Math.Ceiling(MeterImage.ActualHeight * dpi.DpiScaleY));
-
-                Log.Write(
-                    $"MeterImage: {MeterImage.ActualWidth}x{MeterImage.ActualHeight}");
 
                 ImageSource frame = _renderer.Render(
                     _meter,
@@ -135,8 +128,6 @@ namespace TaskbarMeterBand
                     height,
                     (float)dpi.DpiScaleX,
                     _settings.TransparentBackground);
-
-                Log.Write($"Renderer: {frame.Width}x{frame.Height}");
 
                 if (!ReferenceEquals(MeterImage.Source, frame))
                     MeterImage.Source = frame;
@@ -162,10 +153,6 @@ namespace TaskbarMeterBand
         }
     }
 
-    /// <summary>
-    /// Mevcut GDI+ çizimini, WPF'nin transparan/layered host penceresine
-    /// HwndHost kullanmadan aktarır.
-    /// </summary>
     internal sealed class MeterBitmapRenderer : IDisposable
     {
         private Bitmap _bitmap;
@@ -186,7 +173,8 @@ namespace TaskbarMeterBand
 
             using (Graphics g = Graphics.FromImage(_bitmap))
             {
-                meter.RenderFrame(g, width, height, scale, transparent);
+                meter.RenderFrame(
+                    g, width, height, scale, transparent);
             }
 
             BitmapData data = _bitmap.LockBits(
