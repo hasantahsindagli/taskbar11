@@ -9,9 +9,9 @@
         ShowInTaskbar="False"
         ShowActivated="False"
         WindowStartupLocation="Manual">
-    <Grid x:Name="Root"
-      Background="#FFFF0000"
-      ClipToBounds="True">
+<Grid x:Name="Root" Background="Red">
+    <Image x:Name="MeterImage"
+           Stretch="Fill"/>
 
     <TextBlock Text="TASKBAR METER TEST"
                Foreground="White"
@@ -19,5 +19,5 @@
                FontWeight="Bold"
                HorizontalAlignment="Center"
                VerticalAlignment="Center"/>
-    </Grid>
+</Grid>
 </Window>
