@@ -86,6 +86,14 @@ namespace TaskbarMeterBand
         {
             Log.Write("Taskbar host yeniden kurulacak: " + reason);
             Dispatcher.BeginInvoke(new Action(() => RecreateRequested?.Invoke(this, EventArgs.Empty)));
+			Log.Write($"MeterImage: {MeterImage.ActualWidth}x{MeterImage.ActualHeight}");
+
+ImageSource frame = _renderer.Render(
+    _meter, width, height, (float)dpi.DpiScaleX,
+    _settings.TransparentBackground);
+
+Log.Write($"Renderer: {frame.Width}x{frame.Height}");
+			
         }
 
         private void RenderMeter()
