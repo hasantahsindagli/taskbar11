@@ -223,11 +223,11 @@ namespace TaskbarMeterBand
 
             int gap = Math.Max(2, rh / 16);
             int avail = rightEdge - gap - leftEdge;
-            int w = _meter.DesiredWidth();
-            w = Math.Min(w, avail);
+            int desired = _meter.DesiredWidth();
+            int w = Math.Min(desired, avail);
 
-            string state = string.Format("Win11 yerleşim: görevÇubuğu={0}x{1} düğmeSağ={2} bildirimSol={3} boşluk={4} ölçümTamam={5}",
-                rw, rh, leftEdge, rightEdge, avail, scan.Ok);
+            string state = string.Format("Win11 yerleşim: görevÇubuğu={0}x{1} düğmeSağ={2} bildirimSol={3} boşluk={4} istenen={5} kısıldı={6} ölçümTamam={7}",
+                rw, rh, leftEdge, rightEdge, avail, desired, desired > avail, scan.Ok);
 
             if (w < 20)
             {
