@@ -467,7 +467,10 @@ namespace TaskbarMeterBand
         [Category(Cat.Duzen), DisplayName("Bandın görev çubuğundaki konumu (yalnızca Windows 11)"), TypeConverter(typeof(BandSideConverter))]
         public BandSide BandPosition { get; set; } = BandSide.Sag;
 
-        [Category(Cat.Duzen), DisplayName("Bant yüksekliği (piksel, yalnızca Windows 11; ilk çalıştırmada otomatik hesaplanır, hata olursa değiştirin; 0 = yeniden hesapla)")]
+        [Category(Cat.Duzen), DisplayName("Bant genişliği (piksel, yalnızca Windows 11; 0 = otomatik, sayı = gerçek piksel)")]
+        public double BandWidth { get; set; } = 0;
+
+        [Category(Cat.Duzen), DisplayName("Bant yüksekliği (piksel, yalnızca Windows 11; 0 = otomatik, sayı = gerçek piksel)")]
         public double BandHeight { get; set; } = 0;
 
         [Category(Cat.Gorunum), DisplayName("Arka planı şeffaf yap (gerçek şeffaflık; ClearType kapanır, yazı gri tonlamalı yumuşatılır)")]

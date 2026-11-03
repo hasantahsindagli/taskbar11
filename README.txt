@@ -34,5 +34,6 @@ YENI AYARLAR (v7)
   - Gosterge sekmesi > Alan > "Sira numarasi": kucuk sayi daha solda (1 = en solda, 3 = en sagda). Bandin sagda/solda olmasindan bagimsizdir.
   - Genel > Duzen > "Bandin gorev cubugundaki konumu" (yalniz Win11): Sagda (varsayilan) veya Solda.
     Solda: simgeler ortaliysa sol uc ile Baslat arasi (Widgets varsa onun sagi); sola dayaliysa uygulama dugmelerinin hemen sagi.
-  - Genel > Duzen > "Bant yuksekligi" (yalniz Win11): ilk calistirmada gorev cubugundan hesaplanir, degistirilebilir; 0 = yeniden hesapla.
+  - Genel > Duzen > "Bant genisligi" (yalniz Win11): 0 = otomatik (gostergelerin genislik + bosluk toplami); sayi yazarsaniz gercek piksel olarak kullanilir (bos alana sigdigi kadar).
+  - Genel > Duzen > "Bant yuksekligi" (yalniz Win11): 0 = otomatik (gorev cubugu yuksekligi, bulunan DPI'ya gore); sayi yazarsaniz gercek piksel olarak kullanilir.
   - Hiz gostergesi > Bar > "Bar dolum yonu": Sagdan sola (mevcut, bar sag uca yasli) veya Soldan saga.

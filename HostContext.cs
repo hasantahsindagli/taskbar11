@@ -198,15 +198,9 @@ namespace TaskbarMeterBand
             float scale = _meter.CurrentScale();
             if (scale <= 0f) scale = 1f;
 
-            // Bant yüksekliği: ilk çalıştırmada görev çubuğundan hesaplanıp ayara yazılır (96 dpi pikseli olarak);
-            // kullanıcı Genel ayarlardan değiştirebilir, 0 yazarsa yeniden hesaplanır.
-            if (_s.BandHeight <= 0)
-            {
-                _s.BandHeight = Math.Round(rh / scale);
-                _s.Save();
-                Log.Write("Bant yüksekliği otomatik hesaplandı: " + _s.BandHeight + " (görev çubuğu " + rh + " px, ölçek " + scale + ")");
-            }
-            int bh = Math.Max(8, Math.Min(rh, (int)Math.Round(_s.BandHeight * scale)));
+            // Bant yüksekliği: 0 = otomatik (görev çubuğunun yüksekliği); sayı girilmişse doğrudan gerçek piksel olarak kullanılır.
+            int bh = _s.BandHeight > 0 ? (int)Math.Round(_s.BandHeight) : rh;
+            bh = Math.Max(8, Math.Min(rh, bh));
             int y = (rh - bh) / 2;
 
             // Ekran koordinatını görev çubuğu istemci koordinatına çevir
@@ -249,11 +243,12 @@ namespace TaskbarMeterBand
 
             int gap = Math.Max(2, rh / 16);
             int avail = left ? regionR - regionL - 2 * gap : regionR - gap - regionL;
-            int desired = _meter.DesiredWidth();
+            // 0 = otomatik (göstergelerin toplam genişliği, DPI'ya göre); sayı girilmişse doğrudan gerçek piksel olarak kullanılır
+            int desired = _s.BandWidth > 0 ? (int)Math.Ceiling(_s.BandWidth) : _meter.DesiredWidth();
             int w = Math.Min(desired, avail);
 
-            string state = string.Format("Win11 yerleşim: konum={0} görevÇubuğu={1}x{2} bölge=({3}..{4}) boşluk={5} istenen={6} kısıldı={7} yükseklik={8} ölçümTamam={9}",
-                left ? "sol" : "sağ", rw, rh, regionL, regionR, avail, desired, desired > avail, bh, scan.Ok);
+            string state = string.Format("Win11 yerleşim: konum={0} görevÇubuğu={1}x{2} bölge=({3}..{4}) boşluk={5} istenen={6} kısıldı={7} yükseklik={8} ölçek={9} ölçümTamam={10}",
+                left ? "sol" : "sağ", rw, rh, regionL, regionR, avail, desired, desired > avail, bh, scale, scan.Ok);
 
             if (w < 20)
             {
