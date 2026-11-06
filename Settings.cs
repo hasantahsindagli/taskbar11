@@ -449,8 +449,19 @@ namespace TaskbarMeterBand
         [Browsable(false)]
         public int Version { get; set; } = 0;
 
+        // Eski ayar dosyalarında olmayan yeni üyeler için varsayılanlar
+        [OnDeserializing]
+        void OnDeserializing(StreamingContext context)
+        {
+            VolumeStep = 2;
+        }
+
         [Category(Cat.Kaynaklar), DisplayName("Ses kaynağı (cihaz)"), TypeConverter(typeof(AudioDeviceConverter))]
         public string AudioDevice { get; set; } = "Varsayılan";
+
+        [Category(Cat.Kaynaklar), DisplayName("Fare tekerleği ses kademesi (her tık, 1-100)"),
+         Description("Bant üzerinde fare tekerleğini yukarı kaydırınca Windows sesi bu kadar artar, aşağı kaydırınca bu kadar azalır (yüzde puanı).")]
+        public int VolumeStep { get; set; } = 2;
 
         [Category(Cat.Kaynaklar), DisplayName("Ağ bağdaştırıcısı"), TypeConverter(typeof(AdapterConverter))]
         public string Adapter { get; set; } = "Otomatik";

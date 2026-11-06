@@ -37,3 +37,8 @@ YENI AYARLAR (v7)
   - Genel > Duzen > "Bant genisligi" (yalniz Win11): 0 = otomatik (gostergelerin genislik + bosluk toplami); sayi yazarsaniz gercek piksel olarak kullanilir (bos alana sigdigi kadar).
   - Genel > Duzen > "Bant yuksekligi" (yalniz Win11): 0 = otomatik (gorev cubugu yuksekligi, bulunan DPI'ya gore); sayi yazarsaniz gercek piksel olarak kullanilir.
   - Hiz gostergesi > Bar > "Bar dolum yonu": Sagdan sola (mevcut, bar sag uca yasli) veya Soldan saga.
+
+YENI (v10)
+  - Bant uzerinde fare tekerlegi: yukari = Windows sesi artar, asagi = azalir (sessizdeyken artirmak sesi acar).
+  - Genel > Kaynaklar > "Fare tekerlegi ses kademesi": her tik kac puan degissin (varsayilan 2, 1-100).
+

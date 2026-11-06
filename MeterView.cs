@@ -162,6 +162,17 @@ namespace TaskbarMeterBand
         // ---------- ölçüm iş parçacığı ----------
 
         volatile bool _muteRequest;
+        int _wheelDelta;          // arayüz iş parçacığı biriktirir, ölçüm iş parçacığı tüketir
+        int _wheelRemainder;      // yalnız ölçüm iş parçacığı: tam tık olmayan (hassas tekerlek) artık
+
+        /// <summary>Bant üzerinde tekerlek: yukarı = ses artar, aşağı = azalır (kademe: Genel > Fare tekerleği ses kademesi).</summary>
+        protected override void OnMouseWheel(MouseEventArgs e)
+        {
+            base.OnMouseWheel(e);
+            Interlocked.Add(ref _wheelDelta, e.Delta);
+            var he = e as HandledMouseEventArgs;
+            if (he != null) he.Handled = true;
+        }
 
         void SamplerLoop()
         {
@@ -171,6 +182,18 @@ namespace TaskbarMeterBand
                 try
                 {
                     if (_muteRequest) { _muteRequest = false; AudioMonitor.ToggleMute(_s.AudioDevice); }
+                    int wd = Interlocked.Exchange(ref _wheelDelta, 0);
+                    if (wd != 0)
+                    {
+                        _wheelRemainder += wd;
+                        int notches = _wheelRemainder / 120;
+                        _wheelRemainder -= notches * 120;
+                        if (notches != 0)
+                        {
+                            int step = Math.Max(1, Math.Min(100, _s.VolumeStep));
+                            AudioMonitor.ChangeVolume(_s.AudioDevice, notches * step);
+                        }
+                    }
                     double v = AudioMonitor.ReadVolume(_s.AudioDevice);
                     double pk = 0;
                     var vs = _s.Slots.FirstOrDefault(x => x.Kind == MeterKind.Ses && x.Enabled && x.PeakEnabled);

@@ -265,6 +265,35 @@ namespace TaskbarMeterBand
             }
         }
 
+        /// <summary>
+        /// Ana ses seviyesini yüzde puanı kadar değiştirir (+ artırır, - azaltır; 0-100 arasında kalır).
+        /// Artırırken sessizdeyse sessizi kapatır (Windows'un kendi davranışı gibi). Ölçüm iş parçacığından çağrılmalı.
+        /// </summary>
+        public static void ChangeVolume(string deviceName, double deltaPercent)
+        {
+            try
+            {
+                if (_vol == null || deviceName != _curName) Resolve(deviceName);
+                if (_vol == null) return;
+                float level;
+                if (_vol.GetMasterVolumeLevelScalar(out level) != 0) { ReleaseCached(); return; }
+                double target = Math.Round(level * 100.0) + deltaPercent;
+                target = Math.Max(0, Math.Min(100, target));
+                Guid ctx = Guid.Empty;
+                if (deltaPercent > 0)
+                {
+                    bool mute;
+                    if (_vol.GetMute(out mute) == 0 && mute) _vol.SetMute(false, ref ctx);
+                }
+                if (_vol.SetMasterVolumeLevelScalar((float)(target / 100.0), ref ctx) != 0) ReleaseCached();
+            }
+            catch (Exception ex)
+            {
+                Log.Write("Ses seviyesi değiştirilemedi: " + ex.Message);
+                ReleaseCached();
+            }
+        }
+
         /// <summary>Cihazın çıkışındaki anlık tepe seviye (0..1). ReadVolume'dan sonra çağrılır; ölçer yoksa 0.</summary>
         public static float ReadPeak()
         {
