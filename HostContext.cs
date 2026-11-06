@@ -34,14 +34,13 @@ namespace TaskbarMeterBand
         IntPtr _tray11;                                  // Win11: meter'ın bağlı olduğu Shell_TrayWnd
         readonly Win11Scanner _scanner = new Win11Scanner();   // Win11: UI Automation ölçümü (arka plan)
         bool _hidden11;
-        bool _altSide11;                                 // Win11: yer kalmadığı için bant tercih edilenin karşı tarafında
 
         const string RunKey = @"Software\Microsoft\Windows\CurrentVersion\Run";
         const string RunName = "TaskbarMeter";
 
         public HostContext()
         {
-            Log.Write("Sürüm: v8 (Win10 + Win11; bant artık daralmaz/gizlenmez, yer kalmazsa diğer tarafa geçer); işletim sistemi=" + (OsInfo.IsWindows11 ? "Windows 11" : "Windows 10") + "; v5 özellikleri (ses sessize alma + tepsi çift tık + icon1/icon2) korunuyor; klasör=" + AppDomain.CurrentDomain.BaseDirectory);
+            Log.Write("Sürüm: v7 (Win10 + Win11; sıra numarası, bant konumu/yüksekliği, bar dolum yönü); işletim sistemi=" + (OsInfo.IsWindows11 ? "Windows 11" : "Windows 10") + "; v5 özellikleri (ses sessize alma + tepsi çift tık + icon1/icon2) korunuyor; klasör=" + AppDomain.CurrentDomain.BaseDirectory);
             _miShow = new ToolStripMenuItem("Bandı göster");
             _miShow.Click += (s, e) => SetHidden(!_s.BandHidden);
 
@@ -166,7 +165,7 @@ namespace TaskbarMeterBand
 
         /// <summary>
         /// Win11: göstergeyi doğrudan Shell_TrayWnd'nin çocuğu yapar (Deskband11Lib ile aynı yöntem) ve
-        /// bildirim alanının hemen soluna koyar. Bant daraltılmaz/gizlenmez; yer kalmazsa (ortalı simgelerde) karşı tarafa geçer, o da yoksa görünür kalır.
+        /// bildirim alanının hemen soluna koyar. Düğmelerin sağ ucu ile bildirim alanı arasındaki boşluğa sığmazsa daraltır.
         /// Win10'daki gibi görev düğmeleri penceresi daraltılmaz; Win11'de ona dokunmaya gerek yok, boşluğa yerleşilir.
         /// </summary>
         void Layout11(IntPtr tray)
@@ -215,75 +214,56 @@ namespace TaskbarMeterBand
             // Bildirim alanının sol ucu (sağ yerleşim için sağ sınır; sola dayalı görev çubuğunda sol yerleşim için de)
             int trayEdge = scan.TrayLeft > 0 ? cx(scan.TrayLeft) : rw - (int)(300 * scale);
 
-            int gap = Math.Max(2, rh / 16);
-
-            // 0 = otomatik (göstergelerin toplam genişliği, DPI'ya göre); sayı girilmişse doğrudan gerçek piksel olarak kullanılır.
-            // Bant artık açık uygulama sayısına göre DARALTILMAZ ve GİZLENMEZ: genişliği sabittir (yalnızca görev çubuğunun kendisine sığar).
-            int desired = _s.BandWidth > 0 ? (int)Math.Ceiling(_s.BandWidth) : _meter.DesiredWidth();
-            int w = Math.Max(20, Math.Min(desired, rw - 2 * gap));
-
-            // Sağ bölge: uygulama düğmelerinin sağ ucu ile bildirim alanı arası
-            int rightL = Math.Max(0, scan.Ok ? cx(scan.ButtonsRight) : rw / 2 + (int)(200 * scale));
-            int rightR = trayEdge;
-            int rightAvail = rightR - rightL - 2 * gap;
-
-            // Sol bölge: ortalı simgelerde sol uç (veya Widgets'ın sağı) ile Başlat arası; sola dayalıysa sağ bölge ile aynı boşluk
-            int leftL, leftR;
-            bool hasOtherSide = scan.Centered && scan.StartLeft > 0;
-            if (hasOtherSide)
+            bool left = _s.BandPosition == BandSide.Sol;
+            int regionL, regionR;
+            if (!left)
             {
-                leftL = scan.WidgetsRight > 0 ? cx(scan.WidgetsRight) : 0;
-                leftR = cx(scan.StartLeft);
+                // Eski davranış: düğmelerin sağ ucu ile bildirim alanı arası, bildirim alanına yaslı
+                regionL = scan.Ok ? cx(scan.ButtonsRight) : rw / 2 + (int)(200 * scale);
+                regionR = trayEdge;
+            }
+            else if (scan.Centered && scan.StartLeft > 0)
+            {
+                // Ortalı simgeler: sol uç ile Başlat arası boşluk (varsa Widgets düğmesinin sağından başlar)
+                regionL = scan.WidgetsRight > 0 ? cx(scan.WidgetsRight) : 0;
+                regionR = cx(scan.StartLeft);
             }
             else if (!scan.Centered && scan.Ok)
             {
-                leftL = cx(scan.ButtonsRight);
-                leftR = trayEdge;
+                // Sola dayalı simgeler: boş alanın sol ucu, yani uygulama düğmelerinin hemen sağı
+                regionL = cx(scan.ButtonsRight);
+                regionR = trayEdge;
             }
             else
             {
-                leftL = 0;
-                leftR = rw / 2 - (int)(200 * scale);
+                regionL = 0;
+                regionR = rw / 2 - (int)(200 * scale);
             }
-            leftL = Math.Max(0, leftL);
-            int leftAvail = leftR - leftL - 2 * gap;
+            regionL = Math.Max(0, regionL);
 
-            bool prefLeft = _s.BandPosition == BandSide.Sol;
-            int prefAvail = prefLeft ? leftAvail : rightAvail;
-            int otherAvail = prefLeft ? rightAvail : leftAvail;
+            int gap = Math.Max(2, rh / 16);
+            int avail = left ? regionR - regionL - 2 * gap : regionR - gap - regionL;
+            // 0 = otomatik (göstergelerin toplam genişliği, DPI'ya göre); sayı girilmişse doğrudan gerçek piksel olarak kullanılır
+            int desired = _s.BandWidth > 0 ? (int)Math.Ceiling(_s.BandWidth) : _meter.DesiredWidth();
+            int w = Math.Min(desired, avail);
 
-            // Tercih edilen tarafta yer kalmadıysa ve simgeler ortalıysa bant diğer tarafa geçer (boşluk açılınca geri döner).
-            // Geri dönüşte 40 px pay aranır ki sınırda ileri geri zıplamasın. İki tarafta da yer yoksa bant yine görünür kalır
-            // (tercih edilen tarafta, düğmelerin üstünde); gizlenmez.
-            bool useLeft = prefLeft;
-            bool fitsPref = prefAvail >= w + (_altSide11 ? 40 : 0);
-            if (fitsPref || _s.BandNoAutoSwitch || !hasOtherSide)
+            string state = string.Format("Win11 yerleşim: konum={0} görevÇubuğu={1}x{2} bölge=({3}..{4}) boşluk={5} istenen={6} kısıldı={7} yükseklik={8} ölçek={9} ölçümTamam={10}",
+                left ? "sol" : "sağ", rw, rh, regionL, regionR, avail, desired, desired > avail, bh, scale, scan.Ok);
+
+            if (w < 20)
             {
-                _altSide11 = false;
+                // Sığacak boşluk yok: bandı gizle, boşluk açılınca kendiliğinden geri gelir
+                if (!_hidden11)
+                {
+                    Native11.ShowWindow(h, 0);
+                    _hidden11 = true;
+                    _lastGeo = null;
+                    Log.Write("Win11: bant için yeterli boşluk yok, gizlendi (" + state + ")");
+                }
+                return;
             }
-            else if (otherAvail >= w)
-            {
-                _altSide11 = true;
-                useLeft = !prefLeft;
-            }
-            else
-            {
-                _altSide11 = false;
-            }
-            if (_altSide11) useLeft = !prefLeft;
 
-            int regionL = useLeft ? leftL : rightL;
-            int regionR = useLeft ? leftR : rightR;
-            int avail = useLeft ? leftAvail : rightAvail;
-            bool overlap = avail < w;
-
-            string state = string.Format("Win11 yerleşim: konum={0}{1} görevÇubuğu={2}x{3} bölge=({4}..{5}) boşluk={6} genişlik={7} çakışma={8} yükseklik={9} ölçek={10} ölçümTamam={11}",
-                useLeft ? "sol" : "sağ", _altSide11 ? "(otomatik)" : "", rw, rh, regionL, regionR, avail, w, overlap, bh, scale, scan.Ok);
-
-            int x = useLeft ? regionL + gap : regionR - gap - w;
-            x = Math.Max(0, Math.Min(x, rw - w));
-
-            _hidden11 = false;
+            int x = left ? regionL + gap : regionR - gap - w;
 
             // Başka bir çocuk pencere (XAML köprüsü vb.) bandın üstüne çıktıysa tekrar en üste al
             if (Native11.GetWindow(tray, Native11.GW_CHILD) != h)
@@ -291,9 +271,10 @@ namespace TaskbarMeterBand
                     Native11.SWP_NOMOVE | Native11.SWP_NOSIZE | Native.SWP_NOACTIVATE);
 
             string geo = x + "," + y + "," + w + "," + bh;
-            if (newlyEmbedded || !Native.IsWindowVisible(h) || geo != _lastGeo)
+            if (newlyEmbedded || _hidden11 || geo != _lastGeo)
             {
                 _lastGeo = geo;
+                _hidden11 = false;
                 Native.SetWindowPos(h, IntPtr.Zero, x, y, w, bh, Native.SWP_NOACTIVATE | Native.SWP_SHOWWINDOW);
             }
 

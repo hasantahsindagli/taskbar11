@@ -467,9 +467,6 @@ namespace TaskbarMeterBand
         [Category(Cat.Duzen), DisplayName("Bandın görev çubuğundaki konumu (yalnızca Windows 11)"), TypeConverter(typeof(BandSideConverter))]
         public BandSide BandPosition { get; set; } = BandSide.Sag;
 
-        [Category(Cat.Duzen), DisplayName("Yer kalmayınca bandı diğer tarafa taşıma (işaretliyse taşınmaz; yalnızca Windows 11, ortalı simgeler)")]
-        public bool BandNoAutoSwitch { get; set; } = false;
-
         [Category(Cat.Duzen), DisplayName("Bant genişliği (piksel, yalnızca Windows 11; 0 = otomatik, sayı = gerçek piksel)")]
         public double BandWidth { get; set; } = 0;
 
