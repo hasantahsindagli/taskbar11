@@ -86,7 +86,15 @@ namespace TaskbarMeterBand
         public override bool GetStandardValuesSupported(ITypeDescriptorContext context) => true;
         public override bool GetStandardValuesExclusive(ITypeDescriptorContext context) => true;
         public override StandardValuesCollection GetStandardValues(ITypeDescriptorContext context) =>
-            new StandardValuesCollection(AudioMonitor.ListDeviceNames());
+            new StandardValuesCollection(AudioMonitor.ListDeviceNames().Select(n => UiText.T(n, AppSettings.Current)).ToList());
+        public override object ConvertTo(ITypeDescriptorContext context, CultureInfo culture, object value, Type destinationType) =>
+            destinationType == typeof(string) ? UiText.T(Convert.ToString(value), AppSettings.Current) : base.ConvertTo(context, culture, value, destinationType);
+        public override object ConvertFrom(ITypeDescriptorContext context, CultureInfo culture, object value)
+        {
+            var text = value as string;
+            if (text == UiText.T("Varsayılan", AppSettings.Current)) return "Varsayılan";
+            return base.ConvertFrom(context, culture, value);
+        }
     }
 
     public class AdapterConverter : StringConverter
@@ -94,7 +102,15 @@ namespace TaskbarMeterBand
         public override bool GetStandardValuesSupported(ITypeDescriptorContext context) => true;
         public override bool GetStandardValuesExclusive(ITypeDescriptorContext context) => true;
         public override StandardValuesCollection GetStandardValues(ITypeDescriptorContext context) =>
-            new StandardValuesCollection(NetMonitor.ListAdapterNames());
+            new StandardValuesCollection(NetMonitor.ListAdapterNames().Select(n => UiText.T(n, AppSettings.Current)).ToList());
+        public override object ConvertTo(ITypeDescriptorContext context, CultureInfo culture, object value, Type destinationType) =>
+            destinationType == typeof(string) ? UiText.T(Convert.ToString(value), AppSettings.Current) : base.ConvertTo(context, culture, value, destinationType);
+        public override object ConvertFrom(ITypeDescriptorContext context, CultureInfo culture, object value)
+        {
+            var text = value as string;
+            if (text == UiText.T("Otomatik", AppSettings.Current)) return "Otomatik";
+            return base.ConvertFrom(context, culture, value);
+        }
     }
 
     /// <summary>Enum değerlerini ayar penceresinde okunaklı adlarla gösterir.</summary>
