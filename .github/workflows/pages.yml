@@ -5,6 +5,7 @@ on:
     branches: [main]
     paths:
       - "docs/**"
+      - "Caps/**"
       - ".github/workflows/pages.yml"
   workflow_dispatch:
 
@@ -29,7 +30,9 @@ jobs:
       - name: Configure Pages
         uses: actions/configure-pages@v5
       - name: Copy application screenshots
-        run: cp -R Caps docs/Caps
+        run: |
+          mkdir -p docs/Caps
+          cp -f Caps/*.png docs/Caps/
       - name: Upload website
         uses: actions/upload-pages-artifact@v3
         with:
