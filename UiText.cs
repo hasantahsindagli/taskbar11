@@ -9,7 +9,7 @@ namespace TaskbarMeterBand
     {
         static readonly Dictionary<string, string> En = new Dictionary<string, string>(StringComparer.Ordinal)
         {
-            {"Dil","Language"},{"Genel","General"},{"Ses","Audio"},{"İndirme","Download"},{"Yükleme","Upload"},
+            {"Dil","Language"},{"Boş iz rengi","Track color"},{"Fare tekerleği ses kademesi (her tık, 1-100)","Mouse-wheel volume step (per notch, 1-100)"},{"Genel","General"},{"Ses","Audio"},{"İndirme","Download"},{"Yükleme","Upload"},
             {"Veri","Data"},{"Alan","Layout"},{"Yazı","Text"},{"Düzen","Arrangement"},{"Görünüm","Appearance"},{"Kaynaklar","Sources"},
             {"İnternet hızı","Internet speed"},{"Fare eylemleri","Mouse actions"},{"Sessiz durumu","Muted state"},{"Ses algılama","Audio activity"},
             {"Göster","Show"},{"Gösterilecek veri","Displayed metric"},{"Genişlik (piksel)","Width (pixels)"},
@@ -94,6 +94,7 @@ namespace TaskbarMeterBand
             {"Varsayılan: Ses göstergesinde sessize al/aç, diğerlerinde bu programın ayarları.","Default: toggle mute on the audio meter; open this app's settings on other meters."},
             {"Varsayılan: bant menüsünü (ayarlar, gizle, çıkış...) açar.","Default: opens the meter menu (settings, hide, exit, etc.)."},
             {"Bant üzerinde fare tekerleğini yukarı kaydırınca Windows sesi bu kadar artar, aşağı kaydırınca bu kadar azalır (yüzde puanı).","How much Windows volume changes (percentage points) when scrolling the mouse wheel over the meter."},
+            {"Seçilen resim bar alanına (uzunluk x yükseklik) ölçeklenir ve barın dolu kısmı bu resimden kırpılarak gösterilir. Büyük resimler küçültülür. Dosya okunamazsa bar rengi kullanılır.","The selected image is scaled to the bar area (length x height), then cropped to show only the filled portion. Large images are reduced. If the file cannot be read, the bar color is used."},
             {"Açıkken ağdaki paylaşım klasörlerine kopyalanan/taşınan dosyaların (SMB) trafiği indirme/yükleme hızına katılmaz. Kapalıyken ağ kartının tüm trafiği sayılır. Yalnızca SMB düşülür; FTP gibi diğer yerel ağ trafiği hâlâ sayılır.","When enabled, SMB file copies to/from network shares are excluded from download/upload speeds. Other network traffic, such as FTP, is still counted."},
             {"Açıkken sayılar ve barlar yeni değere sıçramadan akıcı biçimde yaklaşır.","When enabled, numbers and bars smoothly approach new values instead of jumping."},
             {"Bir göstergede hem tek tık hem çift tık eylemi varsa, çift tık olup olmadığını anlamak için tek tık bu kadar bekletilir. 150-1000.","If both single-click and double-click actions are assigned, the single click waits this long to determine whether a double-click follows. 150-1000."},
