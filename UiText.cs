@@ -50,7 +50,7 @@ namespace TaskbarMeterBand
             {"Ön ayarlar ▾","Presets ▾"},{"Dışa aktar...","Export..."},{"İçe aktar...","Import..."},{"Varsayılana dön","Restore defaults"},
             {"(kayıtlı ön ayar yok)","(no saved presets)"},{"Sil","Delete"},{"Geçerli görünümü ön ayar olarak kaydet...","Save current appearance as preset..."},
             {"Ön ayar adı:","Preset name:"},{"Ön ayar kaydet","Save preset"},{"Tamam","OK"},{"İptal","Cancel"},
-            {"Ayarları dışa aktar","Export settings"},{"Ayarları içe aktar","Import settings"},{"Ayar dosyası (*.xml)|*.xml","Settings file (*.xml)|*.xml"},
+            {"Ayarları dışa aktar","Export settings"},{"Ayarları içe aktar","Import settings"},{"Ayar dosyası (*.xml)|*.xml","Settings file (*.xml)|*.xml"},{"Resimler (*.png;*.jpg;*.jpeg;*.bmp;*.gif)|*.png;*.jpg;*.jpeg;*.bmp;*.gif|Tüm dosyalar (*.*)|*.*","Images (*.png;*.jpg;*.jpeg;*.bmp;*.gif)|*.png;*.jpg;*.jpeg;*.bmp;*.gif|All files (*.*)|*.*"},{"Bar resmi seç","Select bar image"},
             {"Taskbar Meter – Ayarlar","Taskbar Meter – Settings"},{"Ayarlar","Settings"},{"Ön ayar sil","Delete preset"},
             {"Varsayılan (tuşa göre)","Default (depends on button)"},{"Hiçbir şey yapma","Do nothing"},{"Oynat / duraklat","Play / pause"},
             {"Oynat","Play"},{"Duraklat","Pause"},{"Sonraki parça","Next track"},{"Önceki parça","Previous track"},
