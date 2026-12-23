@@ -187,8 +187,8 @@ namespace TaskbarMeterBand
         {
             using (var dlg = new OpenFileDialog
             {
-                Title = "Bar resmi seç",
-                Filter = "Resimler (*.png;*.jpg;*.jpeg;*.bmp;*.gif)|*.png;*.jpg;*.jpeg;*.bmp;*.gif|Tüm dosyalar (*.*)|*.*",
+                Title = UiText.T("Bar resmi seç", AppSettings.Current),
+                Filter = UiText.T("Resimler (*.png;*.jpg;*.jpeg;*.bmp;*.gif)|*.png;*.jpg;*.jpeg;*.bmp;*.gif|Tüm dosyalar (*.*)|*.*", AppSettings.Current),
                 CheckFileExists = true
             })
             {
