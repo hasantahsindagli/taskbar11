@@ -21,6 +21,11 @@ namespace TaskbarMeterBand
         readonly System.Windows.Forms.Timer _previewTimer;
         readonly PropertyGrid[] _slotGrids;
         readonly ContextMenuStrip _presetMenu = new ContextMenuStrip();
+        TabControl _tabs;
+        PropertyGrid _generalGrid;
+        Button _bPreset, _bExport, _bImport, _bReset;
+        ComboBox _language;
+        Label _languageLabel;
 
         public SettingsForm(AppSettings s, Action changed, Func<float, Bitmap> preview)
         {
@@ -28,7 +33,7 @@ namespace TaskbarMeterBand
             _changed = changed;
             _preview = preview;
 
-            Text = "Taskbar Meter – Ayarlar";
+            Text = UiText.T("Taskbar Meter – Ayarlar", _s);
             TopMost = true;
             RestoreBounds_();
 
@@ -38,40 +43,49 @@ namespace TaskbarMeterBand
             _picNote = new Label
             {
                 Dock = DockStyle.Fill, TextAlign = ContentAlignment.MiddleCenter, ForeColor = Color.Gainsboro,
-                Text = "Önizleme için bant görünür olmalı", Visible = false
+                Text = UiText.T("Önizleme için bant görünür olmalı", _s), Visible = false
             };
             previewBox.Controls.Add(_picNote);
             previewBox.Controls.Add(_pic);
 
             // ---- sekmeler ----
-            var tabs = new TabControl { Dock = DockStyle.Fill };
-            tabs.TabPages.Add(Page("Genel", s, out var general));
+            _tabs = new TabControl { Dock = DockStyle.Fill };
+            _tabs.TabPages.Add(Page("Genel", s, out _generalGrid));
             _slotGrids = new PropertyGrid[s.Slots.Length];
             for (int i = 0; i < s.Slots.Length; i++)
             {
                 PropertyGrid g;
-                tabs.TabPages.Add(Page(SlotTitle(s.Slots[i]), s.Slots[i], out g));
+                _tabs.TabPages.Add(Page(SlotTitle(s.Slots[i]), s.Slots[i], out g));
                 _slotGrids[i] = g;
             }
 
             // ---- alt düğmeler ----
             var bottom = new FlowLayoutPanel { Dock = DockStyle.Bottom, Height = 40, Padding = new Padding(6, 6, 6, 4), WrapContents = false };
-            var bPreset = new Button { Text = "Ön ayarlar ▾", AutoSize = true };
-            var bExport = new Button { Text = "Dışa aktar...", AutoSize = true };
-            var bImport = new Button { Text = "İçe aktar...", AutoSize = true };
-            var bReset = new Button { Text = "Varsayılana dön", AutoSize = true };
-            bPreset.Click += (_, __) => { BuildPresetMenu(); _presetMenu.Show(bPreset, new Point(0, bPreset.Height)); };
-            bExport.Click += (_, __) => Export();
-            bImport.Click += (_, __) => Import();
-            bReset.Click += (_, __) => ResetDefaults();
-            bottom.Controls.AddRange(new Control[] { bPreset, bExport, bImport, bReset });
+            _bPreset = new Button { AutoSize = true };
+            _bExport = new Button { AutoSize = true };
+            _bImport = new Button { AutoSize = true };
+            _bReset = new Button { AutoSize = true };
+            _bPreset.Click += (_, __) => { BuildPresetMenu(); _presetMenu.Show(_bPreset, new Point(0, _bPreset.Height)); };
+            _bExport.Click += (_, __) => Export();
+            _bImport.Click += (_, __) => Import();
+            _bReset.Click += (_, __) => ResetDefaults();
+            bottom.Controls.AddRange(new Control[] { _bPreset, _bExport, _bImport, _bReset });
 
-            Controls.Add(tabs);
+            var languageBar = new FlowLayoutPanel { Dock = DockStyle.Top, Height = 36, Padding = new Padding(8, 6, 8, 2), WrapContents = false };
+            _languageLabel = new Label { AutoSize = true, TextAlign = ContentAlignment.MiddleLeft, Padding = new Padding(0, 4, 4, 0) };
+            _language = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Width = 130 };
+            _language.Items.AddRange(new object[] { "Türkçe", "English" });
+            _language.SelectedIndex = _s.UiLanguage == "en" ? 1 : 0;
+            _language.SelectedIndexChanged += (_, __) => { string next = _language.SelectedIndex == 1 ? "en" : "tr"; if (_s.UiLanguage == next) return; _s.UiLanguage = next; _s.Save(); ApplyLanguage(); };
+            languageBar.Controls.AddRange(new Control[] { _languageLabel, _language });
+            Controls.Add(_tabs);
             Controls.Add(bottom);
             Controls.Add(previewBox);
+            Controls.Add(languageBar);
+            ApplyLanguage();
 
             // PropertyGrid değişikliklerini ortak yere bağla
-            foreach (var g in new[] { general }.Concat(_slotGrids))
+            foreach (var g in new[] { _generalGrid }.Concat(_slotGrids))
                 g.PropertyValueChanged += (_, __) => { g.Refresh(); Changed(); };
 
             ResizeEnd += (_, __) => { RememberBounds(); _s.SaveSoon(); };
@@ -146,6 +160,20 @@ namespace TaskbarMeterBand
             };
             page.Controls.Add(grid);
             return page;
+        }
+
+        void ApplyLanguage()
+        {
+            Text = UiText.T("Taskbar Meter – Ayarlar", _s);
+            _languageLabel.Text = UiText.T("Dil", _s) + ":";
+            _bPreset.Text = UiText.T("Ön ayarlar ▾", _s);
+            _bExport.Text = UiText.T("Dışa aktar...", _s);
+            _bImport.Text = UiText.T("İçe aktar...", _s);
+            _bReset.Text = UiText.T("Varsayılana dön", _s);
+            _picNote.Text = UiText.T("Önizleme için bant görünür olmalı", _s);
+            _tabs.TabPages[0].Text = UiText.T("Genel", _s);
+            for (int i = 0; i < _slotGrids.Length; i++) _tabs.TabPages[i + 1].Text = UiText.T(SlotTitle(_s.Slots[i]), _s);
+            foreach (var grid in new[] { _generalGrid }.Concat(_slotGrids)) { object selected = grid.SelectedObject; grid.SelectedObject = null; grid.SelectedObject = selected; grid.Refresh(); }
         }
 
         void Changed()
