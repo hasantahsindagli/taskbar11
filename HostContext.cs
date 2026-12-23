@@ -72,8 +72,9 @@ namespace TaskbarMeterBand
             {
                 _miShow.Text = UiText.T("Bandı göster", _s);
                 _miAuto.Text = UiText.T("Windows ile başlat", _s);
-                foreach (ToolStripItem item in _menu.Items)
-                    if (item is ToolStripMenuItem && item.Text == "Ayarlar...") item.Text = UiText.T("Ayarlar...", _s);
+                miSettings.Text = UiText.T("Ayarlar...", _s);
+                miUninstall.Text = UiText.T("Kaldır...", _s);
+                miExit.Text = UiText.T("Çıkış", _s);
                 _miShow.Checked = !_s.BandHidden;
                 _miAuto.Checked = IsAutostart();
             };
