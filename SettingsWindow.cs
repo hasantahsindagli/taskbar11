@@ -332,8 +332,8 @@ namespace TaskbarMeterBand
 
         void ResetDefaults()
         {
-            if (MessageBox.Show(this, "Görünüm ayarları varsayılana döndürülsün mü? (Ses cihazı, ağ bağdaştırıcısı ve ölçüm aralığı korunur.)",
-                    "Varsayılana dön", MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes) return;
+            if (MessageBox.Show(this, UiText.T("Görünüm ayarları varsayılana döndürülsün mü? (Ses cihazı, ağ bağdaştırıcısı ve ölçüm aralığı korunur.)", _s),
+                    UiText.T("Varsayılana dön", _s), MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes) return;
             _s.ApplyLook(new AppSettings());
             Applied();
         }
