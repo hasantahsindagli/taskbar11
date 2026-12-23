@@ -642,12 +642,12 @@ namespace TaskbarMeterBand
         void Uninstall()
         {
             var r = MessageBox.Show(
-                "Taskbar Meter kaldırılsın mı?\n\n" +
-                "Evet: bant kaldırılır, \"Windows ile başlat\" kapatılır ve Setting klasörü (ayarlar, günlükler, kanca kopyaları) silinir. " +
-                "Kanca DLL'inin Explorer'dan tamamen çıkması için Windows Gezgini birkaç saniyeliğine yeniden başlatılır.\n\n" +
-                "Hayır: bant kaldırılır ve başlatma kaydı silinir, ayarlar korunur.\n\n" +
-                "Exe dosyasının kendisini siz silersiniz.",
-                "Kaldır", MessageBoxButtons.YesNoCancel, MessageBoxIcon.Question);
+                UiText.T("Taskbar Meter kaldırılsın mı?\n\n", _s) +
+                UiText.T("Evet: bant kaldırılır, \"Windows ile başlat\" kapatılır ve Setting klasörü (ayarlar, günlükler, kanca kopyaları) silinir. ", _s) +
+                UiText.T("Kanca DLL'inin Explorer'dan tamamen çıkması için Windows Gezgini birkaç saniyeliğine yeniden başlatılır.\n\n", _s) +
+                UiText.T("Hayır: bant kaldırılır ve başlatma kaydı silinir, ayarlar korunur.\n\n", _s) +
+                UiText.T("Exe dosyasının kendisini siz silersiniz.", _s),
+                UiText.T("Kaldır", _s), MessageBoxButtons.YesNoCancel, MessageBoxIcon.Question);
             if (r == DialogResult.Cancel) return;
 
             SetAutostart(false);
