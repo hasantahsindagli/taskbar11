@@ -71,9 +71,9 @@ namespace TaskbarMeterBand
         public static PropertyDescriptor Localize(PropertyDescriptor property, AppSettings settings)
         {
             string category = property.Category ?? "";
-            int tabs = category.TakeWhile(c => c == '\\t').Count();
+            int tabs = category.TakeWhile(c => c == '\t').Count();
             string categoryName = category.Substring(tabs);
-            string translatedCategory = new string('\\t', tabs) + T(categoryName, settings);
+            string translatedCategory = new string('\t', tabs) + T(categoryName, settings);
             return TypeDescriptor.CreateProperty(property.ComponentType, property,
                 new DisplayNameAttribute(T(property.DisplayName, settings)),
                 new CategoryAttribute(translatedCategory),
