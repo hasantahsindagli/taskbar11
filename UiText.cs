@@ -8,7 +8,7 @@ namespace TaskbarMeterBand
     {
         static readonly Dictionary<string, string> En = new Dictionary<string, string>(StringComparer.Ordinal)
         {
-            {"Genel","General"},{"Ses","Audio"},{"İndirme","Download"},{"Yükleme","Upload"},
+            {"Dil","Language"},{"Genel","General"},{"Ses","Audio"},{"İndirme","Download"},{"Yükleme","Upload"},
             {"Veri","Data"},{"Alan","Layout"},{"Yazı","Text"},{"Düzen","Arrangement"},{"Görünüm","Appearance"},{"Kaynaklar","Sources"},
             {"İnternet hızı","Internet speed"},{"Fare eylemleri","Mouse actions"},{"Sessiz durumu","Muted state"},{"Ses algılama","Audio activity"},
             {"Göster","Show"},{"Gösterilecek veri","Displayed metric"},{"Genişlik (piksel)","Width (pixels)"},
@@ -66,6 +66,41 @@ namespace TaskbarMeterBand
             {"Sola","Left"},{"Ortala","Center"},{"Sağa","Right"},{"Varsayılan","Default"},{"Otomatik","Automatic"},
             {"Bandı göster","Show meter"},{"Ayarlar...","Settings..."},{"Windows ile başlat","Start with Windows"},
             {"Kaldır...","Uninstall..."},{"Çıkış","Exit"},{"Kaldır","Uninstall"}
+            {"Sıra numarası (küçük sayı daha solda: 1 = en solda, 3 = en sağda)","Order (lower number appears farther left: 1 = leftmost, 3 = rightmost)"},
+            {"Yazı X konumu (gösterge içi)","Text X position (inside meter)"},{"Yazı hizası (gösterge genişliğine göre)","Text alignment (relative to meter width)"},
+            {"Yazı Y konumu (ortaya göre, - yukarı)","Text Y position (relative to center; negative = up)"},
+            {"Parlama yarıçapı (piksel)","Glow radius (pixels)"},{"Parlama gücü (0-100)","Glow strength (0-100)"},
+            {"1. renk yüzdesi (bu seviyeye kadar sabit)","Color 1 percentage (held constant up to this level)"},
+            {"2. renk yüzdesi (bu seviyede tam 2. renk)","Color 2 percentage (reaches color 2 at this level)"},
+            {"3. renk yüzdesi (bu seviyede tam 3. renk)","Color 3 percentage (reaches color 3 at this level)"},
+            {"Bar resmi (PNG/JPG/BMP; boş = bar rengi)","Bar image (PNG/JPG/BMP; empty = bar color)"},
+            {"Bar dolum / akış yönü (yalnızca internet hızı göstergeleri)","Bar fill / flow direction (network meters only)"},
+            {"Bar uzunluğu","Bar length"},{"Bar genişliği (kalınlık)","Bar width (thickness)"},
+            {"Bar köşe yuvarlaklığı (0 = köşeli, 100 = tam yuvarlak)","Bar corner radius (0 = square, 100 = fully rounded)"},
+            {"Ses kaynağı (cihaz)","Audio source (device)"},{"Fare tekerleği ses kademesi (her tık, 1-100)","Mouse-wheel volume step (per notch, 1-100)"},
+            {"Yerel ağ (SMB) dosya trafiğini hızdan düş","Exclude local network (SMB) file traffic from speed"},
+            {"Referans yükseklik (piksel) - dikey konumlar bunun ortasına göre","Reference height (pixels) - vertical positions are relative to its center"},
+            {"Bant genişliği (piksel, yalnızca Windows 11; 0 = otomatik, sayı = gerçek piksel)","Meter width (pixels, Windows 11 only; 0 = automatic, number = actual pixels)"},
+            {"Bant yüksekliği (piksel, yalnızca Windows 11; 0 = otomatik, sayı = gerçek piksel)","Meter height (pixels, Windows 11 only; 0 = automatic, number = actual pixels)"},
+            {"Ses kapalıyken yazının çerçevesi ve parlaması bu renkte çizilir (border/glow ayarı kapalı olsa bile).","When muted, the text border and glow use this color, even if border/glow is disabled."},
+            {"Ses kapalıyken rakamların yerine gösterilen yazı. Boşsa ⊘.","Text shown instead of the numbers when muted. Empty uses ⊘."},
+            {"Pozitif sağa, negatif sola kaydırır.","Positive values move right; negative values move left."},
+            {"Varsayılan konum rakamların dikey ortasıdır. Pozitif aşağı, negatif yukarı kaydırır.","The default position is vertically centered on the digits. Positive values move down; negative values move up."},
+            {"Seçilirse sessizdeyken karakter yerine bu resim gösterilir (aşağıdaki genişlik x yükseklikte). Çerçeve/parlama resme uygulanmaz.","When selected, this image replaces the mute character. Border/glow effects are not applied to the image."},
+            {"Açıkken ayrı bir glow (parlama) katmanı, rengi ses seviyesine göre 1. renkten 2. renge, oradan 3. renge yumuşak geçer.","When enabled, a separate glow smoothly transitions from color 1 to color 2 and then color 3 according to the volume level."},
+            {"Ses bu yüzdeye kadar yalnızca 1. renktir.","Color 1 is used up to this percentage."},
+            {"Bu yüzdeden sonra renk 3. renkte sabit kalır.","After this percentage, color 3 remains constant."},
+            {"Windows ses çıkışında (müzik, uyarı, tarayıcı vb.) ses varsa yazının arkasında, şiddetle birlikte parlayan bir glow görünür. Ses yokken görünmez. Yazı rengi değişmez.","When Windows audio output is active, a glow appears behind the text and changes with audio intensity. It disappears when there is no audio; text color is unchanged."},
+            {"Yüksek değer, çok kısık sesleri de algılar.","Higher values detect quieter sounds."},
+            {"En yüksek şiddetteki parlaklık.","Glow intensity at the highest audio level."},
+            {"Düz bar: dolum yönü. Geçmiş grafikleri: yeni değerin girdiği taraf (sağdan sola = yeni değer sağda). Halka / yarım daire: soldan sağa = saat yönü.","Solid bar: fill direction. History graphs: side where new values enter (right to left = new values on the right). Ring / semicircle: left to right = clockwise."},
+            {"Çift tık da atanmışsa tek tık, \"Tek tık bekleme süresi\" kadar gecikmeyle çalışır.","If a double-click action is also assigned, the single-click action is delayed by the configured single-click delay."},
+            {"Varsayılan: Ses göstergesinde sessize al/aç, diğerlerinde bu programın ayarları.","Default: toggle mute on the audio meter; open this app's settings on other meters."},
+            {"Varsayılan: bant menüsünü (ayarlar, gizle, çıkış...) açar.","Default: opens the meter menu (settings, hide, exit, etc.)."},
+            {"Bant üzerinde fare tekerleğini yukarı kaydırınca Windows sesi bu kadar artar, aşağı kaydırınca bu kadar azalır (yüzde puanı).","How much Windows volume changes (percentage points) when scrolling the mouse wheel over the meter."},
+            {"Açıkken ağdaki paylaşım klasörlerine kopyalanan/taşınan dosyaların (SMB) trafiği indirme/yükleme hızına katılmaz. Kapalıyken ağ kartının tüm trafiği sayılır. Yalnızca SMB düşülür; FTP gibi diğer yerel ağ trafiği hâlâ sayılır.","When enabled, SMB file copies to/from network shares are excluded from download/upload speeds. Other network traffic, such as FTP, is still counted."},
+            {"Açıkken sayılar ve barlar yeni değere sıçramadan akıcı biçimde yaklaşır.","When enabled, numbers and bars smoothly approach new values instead of jumping."},
+            {"Bir göstergede hem tek tık hem çift tık eylemi varsa, çift tık olup olmadığını anlamak için tek tık bu kadar bekletilir. 150-1000.","If both single-click and double-click actions are assigned, the single click waits this long to determine whether a double-click follows. 150-1000."}
         };
 
         public static PropertyDescriptor Localize(PropertyDescriptor property, AppSettings settings)
