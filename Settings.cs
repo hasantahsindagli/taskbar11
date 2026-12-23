@@ -107,7 +107,7 @@ namespace TaskbarMeterBand
         public override object ConvertTo(ITypeDescriptorContext context, CultureInfo culture, object value, Type destinationType)
         {
             if (destinationType == typeof(string) && value != null && value.GetType() == EnumType)
-                return _names[Convert.ToInt32(value)];
+                return UiText.T(_names[Convert.ToInt32(value)], AppSettings.Current);
             return base.ConvertTo(context, culture, value, destinationType);
         }
 
@@ -117,6 +117,7 @@ namespace TaskbarMeterBand
             if (s != null)
             {
                 int i = Array.IndexOf(_names, s);
+                if (i < 0) i = Array.FindIndex(_names, n => UiText.T(n, AppSettings.Current) == s);
                 if (i >= 0) return Enum.ToObject(EnumType, i);
             }
             return base.ConvertFrom(context, culture, value);
