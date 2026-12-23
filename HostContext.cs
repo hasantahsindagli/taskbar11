@@ -49,19 +49,19 @@ namespace TaskbarMeterBand
         public HostContext()
         {
             Log.Write("Sürüm: v11 (Win11 XAML kancası: Explorer içinde yeri ayrılmış bant; DLL yoksa eski gömme yolu); işletim sistemi=" + (OsInfo.IsWindows11 ? "Windows 11" : "Windows 10") + "; v5 özellikleri (ses sessize alma + tepsi çift tık + icon1/icon2) korunuyor; klasör=" + AppDomain.CurrentDomain.BaseDirectory);
-            _miShow = new ToolStripMenuItem("Bandı göster");
+            _miShow = new ToolStripMenuItem(UiText.T("Bandı göster", _s));
             _miShow.Click += (s, e) => SetHidden(!_s.BandHidden);
 
-            var miSettings = new ToolStripMenuItem("Ayarlar...");
+            var miSettings = new ToolStripMenuItem(UiText.T("Ayarlar...", _s));
             miSettings.Click += (s, e) => OpenSettings();
 
-            _miAuto = new ToolStripMenuItem("Windows ile başlat");
+            _miAuto = new ToolStripMenuItem(UiText.T("Windows ile başlat", _s));
             _miAuto.Click += (s, e) => SetAutostart(!IsAutostart());
 
-            var miUninstall = new ToolStripMenuItem("Kaldır...");
+            var miUninstall = new ToolStripMenuItem(UiText.T("Kaldır...", _s));
             miUninstall.Click += (s, e) => Uninstall();
 
-            var miExit = new ToolStripMenuItem("Çıkış");
+            var miExit = new ToolStripMenuItem(UiText.T("Çıkış", _s));
             miExit.Click += (s, e) => ExitApp();
 
             _menu.Items.AddRange(new ToolStripItem[]
@@ -70,6 +70,11 @@ namespace TaskbarMeterBand
             });
             _menu.Opening += (s, e) =>
             {
+                _miShow.Text = UiText.T("Bandı göster", _s);
+                _miAuto.Text = UiText.T("Windows ile başlat", _s);
+                miSettings.Text = UiText.T("Ayarlar...", _s);
+                miUninstall.Text = UiText.T("Kaldır...", _s);
+                miExit.Text = UiText.T("Çıkış", _s);
                 _miShow.Checked = !_s.BandHidden;
                 _miAuto.Checked = IsAutostart();
             };
@@ -637,12 +642,12 @@ namespace TaskbarMeterBand
         void Uninstall()
         {
             var r = MessageBox.Show(
-                "Taskbar Meter kaldırılsın mı?\n\n" +
-                "Evet: bant kaldırılır, \"Windows ile başlat\" kapatılır ve Setting klasörü (ayarlar, günlükler, kanca kopyaları) silinir. " +
-                "Kanca DLL'inin Explorer'dan tamamen çıkması için Windows Gezgini birkaç saniyeliğine yeniden başlatılır.\n\n" +
-                "Hayır: bant kaldırılır ve başlatma kaydı silinir, ayarlar korunur.\n\n" +
-                "Exe dosyasının kendisini siz silersiniz.",
-                "Kaldır", MessageBoxButtons.YesNoCancel, MessageBoxIcon.Question);
+                UiText.T("Taskbar Meter kaldırılsın mı?\n\n", _s) +
+                UiText.T("Evet: bant kaldırılır, \"Windows ile başlat\" kapatılır ve Setting klasörü (ayarlar, günlükler, kanca kopyaları) silinir. ", _s) +
+                UiText.T("Kanca DLL'inin Explorer'dan tamamen çıkması için Windows Gezgini birkaç saniyeliğine yeniden başlatılır.\n\n", _s) +
+                UiText.T("Hayır: bant kaldırılır ve başlatma kaydı silinir, ayarlar korunur.\n\n", _s) +
+                UiText.T("Exe dosyasının kendisini siz silersiniz.", _s),
+                UiText.T("Kaldır", _s), MessageBoxButtons.YesNoCancel, MessageBoxIcon.Question);
             if (r == DialogResult.Cancel) return;
 
             SetAutostart(false);

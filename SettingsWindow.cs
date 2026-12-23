@@ -21,6 +21,11 @@ namespace TaskbarMeterBand
         readonly System.Windows.Forms.Timer _previewTimer;
         readonly PropertyGrid[] _slotGrids;
         readonly ContextMenuStrip _presetMenu = new ContextMenuStrip();
+        TabControl _tabs;
+        PropertyGrid _generalGrid;
+        Button _bPreset, _bExport, _bImport, _bReset;
+        ComboBox _language;
+        Label _languageLabel;
 
         public SettingsForm(AppSettings s, Action changed, Func<float, Bitmap> preview)
         {
@@ -28,7 +33,7 @@ namespace TaskbarMeterBand
             _changed = changed;
             _preview = preview;
 
-            Text = "Taskbar Meter – Ayarlar";
+            Text = UiText.T("Taskbar Meter – Ayarlar", _s);
             TopMost = true;
             RestoreBounds_();
 
@@ -38,40 +43,49 @@ namespace TaskbarMeterBand
             _picNote = new Label
             {
                 Dock = DockStyle.Fill, TextAlign = ContentAlignment.MiddleCenter, ForeColor = Color.Gainsboro,
-                Text = "Önizleme için bant görünür olmalı", Visible = false
+                Text = UiText.T("Önizleme için bant görünür olmalı", _s), Visible = false
             };
             previewBox.Controls.Add(_picNote);
             previewBox.Controls.Add(_pic);
 
             // ---- sekmeler ----
-            var tabs = new TabControl { Dock = DockStyle.Fill };
-            tabs.TabPages.Add(Page("Genel", s, out var general));
+            _tabs = new TabControl { Dock = DockStyle.Fill };
+            _tabs.TabPages.Add(Page("Genel", s, out _generalGrid));
             _slotGrids = new PropertyGrid[s.Slots.Length];
             for (int i = 0; i < s.Slots.Length; i++)
             {
                 PropertyGrid g;
-                tabs.TabPages.Add(Page(SlotTitle(s.Slots[i]), s.Slots[i], out g));
+                _tabs.TabPages.Add(Page(SlotTitle(s.Slots[i]), s.Slots[i], out g));
                 _slotGrids[i] = g;
             }
 
             // ---- alt düğmeler ----
             var bottom = new FlowLayoutPanel { Dock = DockStyle.Bottom, Height = 40, Padding = new Padding(6, 6, 6, 4), WrapContents = false };
-            var bPreset = new Button { Text = "Ön ayarlar ▾", AutoSize = true };
-            var bExport = new Button { Text = "Dışa aktar...", AutoSize = true };
-            var bImport = new Button { Text = "İçe aktar...", AutoSize = true };
-            var bReset = new Button { Text = "Varsayılana dön", AutoSize = true };
-            bPreset.Click += (_, __) => { BuildPresetMenu(); _presetMenu.Show(bPreset, new Point(0, bPreset.Height)); };
-            bExport.Click += (_, __) => Export();
-            bImport.Click += (_, __) => Import();
-            bReset.Click += (_, __) => ResetDefaults();
-            bottom.Controls.AddRange(new Control[] { bPreset, bExport, bImport, bReset });
+            _bPreset = new Button { AutoSize = true };
+            _bExport = new Button { AutoSize = true };
+            _bImport = new Button { AutoSize = true };
+            _bReset = new Button { AutoSize = true };
+            _bPreset.Click += (_, __) => { BuildPresetMenu(); _presetMenu.Show(_bPreset, new Point(0, _bPreset.Height)); };
+            _bExport.Click += (_, __) => Export();
+            _bImport.Click += (_, __) => Import();
+            _bReset.Click += (_, __) => ResetDefaults();
+            bottom.Controls.AddRange(new Control[] { _bPreset, _bExport, _bImport, _bReset });
 
-            Controls.Add(tabs);
+            var languageBar = new FlowLayoutPanel { Dock = DockStyle.Top, Height = 36, Padding = new Padding(8, 6, 8, 2), WrapContents = false };
+            _languageLabel = new Label { AutoSize = true, TextAlign = ContentAlignment.MiddleLeft, Padding = new Padding(0, 4, 4, 0) };
+            _language = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Width = 130 };
+            _language.Items.AddRange(new object[] { "Türkçe", "English" });
+            _language.SelectedIndex = _s.UiLanguage == "en" ? 1 : 0;
+            _language.SelectedIndexChanged += (_, __) => { string next = _language.SelectedIndex == 1 ? "en" : "tr"; if (_s.UiLanguage == next) return; _s.UiLanguage = next; _s.Save(); ApplyLanguage(); };
+            languageBar.Controls.AddRange(new Control[] { _languageLabel, _language });
+            Controls.Add(_tabs);
             Controls.Add(bottom);
             Controls.Add(previewBox);
+            Controls.Add(languageBar);
+            ApplyLanguage();
 
             // PropertyGrid değişikliklerini ortak yere bağla
-            foreach (var g in new[] { general }.Concat(_slotGrids))
+            foreach (var g in new[] { _generalGrid }.Concat(_slotGrids))
                 g.PropertyValueChanged += (_, __) => { g.Refresh(); Changed(); };
 
             ResizeEnd += (_, __) => { RememberBounds(); _s.SaveSoon(); };
@@ -146,6 +160,20 @@ namespace TaskbarMeterBand
             };
             page.Controls.Add(grid);
             return page;
+        }
+
+        void ApplyLanguage()
+        {
+            Text = UiText.T("Taskbar Meter – Ayarlar", _s);
+            _languageLabel.Text = UiText.T("Dil", _s) + ":";
+            _bPreset.Text = UiText.T("Ön ayarlar ▾", _s);
+            _bExport.Text = UiText.T("Dışa aktar...", _s);
+            _bImport.Text = UiText.T("İçe aktar...", _s);
+            _bReset.Text = UiText.T("Varsayılana dön", _s);
+            _picNote.Text = UiText.T("Önizleme için bant görünür olmalı", _s);
+            _tabs.TabPages[0].Text = UiText.T("Genel", _s);
+            for (int i = 0; i < _slotGrids.Length; i++) _tabs.TabPages[i + 1].Text = UiText.T(SlotTitle(_s.Slots[i]), _s);
+            foreach (var grid in new[] { _generalGrid }.Concat(_slotGrids)) { object selected = grid.SelectedObject; grid.SelectedObject = null; grid.SelectedObject = selected; grid.Refresh(); }
         }
 
         void Changed()
@@ -228,7 +256,7 @@ namespace TaskbarMeterBand
 
             if (files.Length == 0)
             {
-                var none = new ToolStripMenuItem("(kayıtlı ön ayar yok)") { Enabled = false };
+                var none = new ToolStripMenuItem(UiText.T("(kayıtlı ön ayar yok)", _s)) { Enabled = false };
                 _presetMenu.Items.Add(none);
             }
             foreach (var f in files)
@@ -237,10 +265,10 @@ namespace TaskbarMeterBand
                 string name = Path.GetFileNameWithoutExtension(file);
                 var item = new ToolStripMenuItem(name);
                 item.Click += (_, __) => ApplyFile(file);
-                var del = new ToolStripMenuItem("Sil");
+                var del = new ToolStripMenuItem(UiText.T("Sil", _s));
                 del.Click += (_, __) =>
                 {
-                    if (MessageBox.Show(this, "\"" + name + "\" ön ayarı silinsin mi?", "Ön ayar sil",
+                    if (MessageBox.Show(this, "\"" + name + "\" " + UiText.T("ön ayarı silinsin mi?", _s), UiText.T("Ön ayar sil", _s),
                             MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes) return;
                     try { File.Delete(file); } catch (Exception ex) { Log.Write("Ön ayar silinemedi: " + ex.Message); }
                 };
@@ -248,25 +276,25 @@ namespace TaskbarMeterBand
                 _presetMenu.Items.Add(item);
             }
             _presetMenu.Items.Add(new ToolStripSeparator());
-            var save = new ToolStripMenuItem("Geçerli görünümü ön ayar olarak kaydet...");
+            var save = new ToolStripMenuItem(UiText.T("Geçerli görünümü ön ayar olarak kaydet...", _s));
             save.Click += (_, __) => SavePreset();
             _presetMenu.Items.Add(save);
         }
 
         void SavePreset()
         {
-            string name = AskName("Ön ayar adı:", "Ön ayar kaydet");
+            string name = AskName(UiText.T("Ön ayar adı:", _s), UiText.T("Ön ayar kaydet", _s));
             if (string.IsNullOrWhiteSpace(name)) return;
             foreach (char c in Path.GetInvalidFileNameChars()) name = name.Replace(c, '_');
             name = name.Trim();
             try
             {
                 string path = Path.Combine(AppSettings.PresetDir, name + ".xml");
-                if (File.Exists(path) && MessageBox.Show(this, "\"" + name + "\" zaten var. Üzerine yazılsın mı?", "Ön ayar kaydet",
+                if (File.Exists(path) && MessageBox.Show(this, "\"" + name + "\" " + UiText.T("zaten var. Üzerine yazılsın mı?", _s), UiText.T("Ön ayar kaydet", _s),
                         MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes) return;
                 _s.WriteFile(path);
             }
-            catch (Exception ex) { MessageBox.Show(this, "Kaydedilemedi: " + ex.Message, "Ön ayar kaydet"); }
+            catch (Exception ex) { MessageBox.Show(this, UiText.T("Kaydedilemedi: ", _s) + ex.Message, UiText.T("Ön ayar kaydet", _s)); }
         }
 
         void ApplyFile(string path)
@@ -274,28 +302,28 @@ namespace TaskbarMeterBand
             try
             {
                 var src = AppSettings.ReadFile(path);
-                if (src == null) { MessageBox.Show(this, "Bu dosya geçerli bir ayar dosyası değil ya da başka bir sürümden.", "Ayarlar"); return; }
+                if (src == null) { MessageBox.Show(this, UiText.T("Bu dosya geçerli bir ayar dosyası değil ya da başka bir sürümden.", _s), UiText.T("Ayarlar", _s)); return; }
                 _s.ApplyLook(src);
                 Applied();
             }
-            catch (Exception ex) { MessageBox.Show(this, "Okunamadı: " + ex.Message, "Ayarlar"); }
+            catch (Exception ex) { MessageBox.Show(this, UiText.T("Okunamadı: ", _s) + ex.Message, UiText.T("Ayarlar", _s)); }
         }
 
         // ---------- dışa / içe aktarma, sıfırlama ----------
 
         void Export()
         {
-            using (var dlg = new SaveFileDialog { Title = "Ayarları dışa aktar", Filter = "Ayar dosyası (*.xml)|*.xml", FileName = "TaskbarMeter-ayarlar.xml" })
+            using (var dlg = new SaveFileDialog { Title = UiText.T("Ayarları dışa aktar", _s), Filter = UiText.T("Ayar dosyası (*.xml)|*.xml", _s), FileName = "TaskbarMeter-ayarlar.xml" })
             {
                 if (dlg.ShowDialog(this) != DialogResult.OK) return;
                 try { _s.WriteFile(dlg.FileName); }
-                catch (Exception ex) { MessageBox.Show(this, "Dışa aktarılamadı: " + ex.Message, "Ayarlar"); }
+                catch (Exception ex) { MessageBox.Show(this, UiText.T("Dışa aktarılamadı: ", _s) + ex.Message, UiText.T("Ayarlar", _s)); }
             }
         }
 
         void Import()
         {
-            using (var dlg = new OpenFileDialog { Title = "Ayarları içe aktar", Filter = "Ayar dosyası (*.xml)|*.xml" })
+            using (var dlg = new OpenFileDialog { Title = UiText.T("Ayarları içe aktar", _s), Filter = UiText.T("Ayar dosyası (*.xml)|*.xml", _s) })
             {
                 if (dlg.ShowDialog(this) != DialogResult.OK) return;
                 ApplyFile(dlg.FileName);
@@ -304,8 +332,8 @@ namespace TaskbarMeterBand
 
         void ResetDefaults()
         {
-            if (MessageBox.Show(this, "Görünüm ayarları varsayılana döndürülsün mü? (Ses cihazı, ağ bağdaştırıcısı ve ölçüm aralığı korunur.)",
-                    "Varsayılana dön", MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes) return;
+            if (MessageBox.Show(this, UiText.T("Görünüm ayarları varsayılana döndürülsün mü? (Ses cihazı, ağ bağdaştırıcısı ve ölçüm aralığı korunur.)", _s),
+                    UiText.T("Varsayılana dön", _s), MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes) return;
             _s.ApplyLook(new AppSettings());
             Applied();
         }
@@ -322,8 +350,8 @@ namespace TaskbarMeterBand
             {
                 var lb = new Label { Text = prompt, Left = 10, Top = 10, AutoSize = true };
                 var tb = new TextBox { Left = 10, Top = 32, Width = 300 };
-                var ok = new Button { Text = "Tamam", Left = 154, Top = 58, Width = 75, DialogResult = DialogResult.OK };
-                var cancel = new Button { Text = "İptal", Left = 235, Top = 58, Width = 75, DialogResult = DialogResult.Cancel };
+                var ok = new Button { Text = UiText.T("Tamam", _s), Left = 154, Top = 58, Width = 75, DialogResult = DialogResult.OK };
+                var cancel = new Button { Text = UiText.T("İptal", _s), Left = 235, Top = 58, Width = 75, DialogResult = DialogResult.Cancel };
                 f.Controls.AddRange(new Control[] { lb, tb, ok, cancel });
                 f.AcceptButton = ok; f.CancelButton = cancel;
                 return f.ShowDialog(this) == DialogResult.OK ? tb.Text : null;

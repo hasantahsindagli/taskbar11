@@ -86,7 +86,15 @@ namespace TaskbarMeterBand
         public override bool GetStandardValuesSupported(ITypeDescriptorContext context) => true;
         public override bool GetStandardValuesExclusive(ITypeDescriptorContext context) => true;
         public override StandardValuesCollection GetStandardValues(ITypeDescriptorContext context) =>
-            new StandardValuesCollection(AudioMonitor.ListDeviceNames());
+            new StandardValuesCollection(AudioMonitor.ListDeviceNames().Select(n => UiText.T(n, AppSettings.Current)).ToList());
+        public override object ConvertTo(ITypeDescriptorContext context, CultureInfo culture, object value, Type destinationType) =>
+            destinationType == typeof(string) ? UiText.T(Convert.ToString(value), AppSettings.Current) : base.ConvertTo(context, culture, value, destinationType);
+        public override object ConvertFrom(ITypeDescriptorContext context, CultureInfo culture, object value)
+        {
+            var text = value as string;
+            if (text == UiText.T("Varsayılan", AppSettings.Current)) return "Varsayılan";
+            return base.ConvertFrom(context, culture, value);
+        }
     }
 
     public class AdapterConverter : StringConverter
@@ -94,7 +102,15 @@ namespace TaskbarMeterBand
         public override bool GetStandardValuesSupported(ITypeDescriptorContext context) => true;
         public override bool GetStandardValuesExclusive(ITypeDescriptorContext context) => true;
         public override StandardValuesCollection GetStandardValues(ITypeDescriptorContext context) =>
-            new StandardValuesCollection(NetMonitor.ListAdapterNames());
+            new StandardValuesCollection(NetMonitor.ListAdapterNames().Select(n => UiText.T(n, AppSettings.Current)).ToList());
+        public override object ConvertTo(ITypeDescriptorContext context, CultureInfo culture, object value, Type destinationType) =>
+            destinationType == typeof(string) ? UiText.T(Convert.ToString(value), AppSettings.Current) : base.ConvertTo(context, culture, value, destinationType);
+        public override object ConvertFrom(ITypeDescriptorContext context, CultureInfo culture, object value)
+        {
+            var text = value as string;
+            if (text == UiText.T("Otomatik", AppSettings.Current)) return "Otomatik";
+            return base.ConvertFrom(context, culture, value);
+        }
     }
 
     /// <summary>Enum değerlerini ayar penceresinde okunaklı adlarla gösterir.</summary>
@@ -107,7 +123,7 @@ namespace TaskbarMeterBand
         public override object ConvertTo(ITypeDescriptorContext context, CultureInfo culture, object value, Type destinationType)
         {
             if (destinationType == typeof(string) && value != null && value.GetType() == EnumType)
-                return _names[Convert.ToInt32(value)];
+                return UiText.T(_names[Convert.ToInt32(value)], AppSettings.Current);
             return base.ConvertTo(context, culture, value, destinationType);
         }
 
@@ -117,6 +133,7 @@ namespace TaskbarMeterBand
             if (s != null)
             {
                 int i = Array.IndexOf(_names, s);
+                if (i < 0) i = Array.FindIndex(_names, n => UiText.T(n, AppSettings.Current) == s);
                 if (i >= 0) return Enum.ToObject(EnumType, i);
             }
             return base.ConvertFrom(context, culture, value);
@@ -170,8 +187,8 @@ namespace TaskbarMeterBand
         {
             using (var dlg = new OpenFileDialog
             {
-                Title = "Bar resmi seç",
-                Filter = "Resimler (*.png;*.jpg;*.jpeg;*.bmp;*.gif)|*.png;*.jpg;*.jpeg;*.bmp;*.gif|Tüm dosyalar (*.*)|*.*",
+                Title = UiText.T("Bar resmi seç", AppSettings.Current),
+                Filter = UiText.T("Resimler (*.png;*.jpg;*.jpeg;*.bmp;*.gif)|*.png;*.jpg;*.jpeg;*.bmp;*.gif|Tüm dosyalar (*.*)|*.*", AppSettings.Current),
                 CheckFileExists = true
             })
             {
@@ -586,7 +603,8 @@ namespace TaskbarMeterBand
         PropertyDescriptorCollection ICustomTypeDescriptor.GetProperties(Attribute[] attributes)
         {
             var all = TypeDescriptor.GetProperties(this, attributes, true);
-            var keep = all.Cast<PropertyDescriptor>().Where(p => !IsHidden(p.Name)).ToArray();
+            var keep = all.Cast<PropertyDescriptor>().Where(p => !IsHidden(p.Name))
+                .Select(p => UiText.Localize(p, AppSettings.Current)).ToArray();
             return new PropertyDescriptorCollection(keep);
         }
 
@@ -605,21 +623,45 @@ namespace TaskbarMeterBand
         object ICustomTypeDescriptor.GetPropertyOwner(PropertyDescriptor pd) => this;
     }
 
-    public class AppSettings
+    public class AppSettings : ICustomTypeDescriptor
     {
         const int CurrentVersion = 3;
 
         [Browsable(false)]
         public int Version { get; set; } = 0;
 
+        // UI language is additive: older settings files safely default to Turkish.
+        [Browsable(false)]
+        public string UiLanguage { get; set; } = "tr";
+
         // Eski ayar dosyalarında olmayan yeni üyeler için varsayılanlar
         [OnDeserializing]
         void OnDeserializing(StreamingContext context)
         {
             VolumeStep = 2;
+            UiLanguage = "tr";
             SmoothAnimation = true;
             ClickWaitMs = 350;
         }
+
+        PropertyDescriptorCollection ICustomTypeDescriptor.GetProperties(Attribute[] attributes)
+        {
+            var all = TypeDescriptor.GetProperties(this, attributes, true);
+            var visible = all.Cast<PropertyDescriptor>().Where(p => p.IsBrowsable)
+                .Select(p => UiText.Localize(p, this)).ToArray();
+            return new PropertyDescriptorCollection(visible);
+        }
+        PropertyDescriptorCollection ICustomTypeDescriptor.GetProperties() => ((ICustomTypeDescriptor)this).GetProperties(null);
+        AttributeCollection ICustomTypeDescriptor.GetAttributes() => TypeDescriptor.GetAttributes(this, true);
+        string ICustomTypeDescriptor.GetClassName() => TypeDescriptor.GetClassName(this, true);
+        string ICustomTypeDescriptor.GetComponentName() => TypeDescriptor.GetComponentName(this, true);
+        TypeConverter ICustomTypeDescriptor.GetConverter() => TypeDescriptor.GetConverter(this, true);
+        EventDescriptor ICustomTypeDescriptor.GetDefaultEvent() => TypeDescriptor.GetDefaultEvent(this, true);
+        PropertyDescriptor ICustomTypeDescriptor.GetDefaultProperty() => TypeDescriptor.GetDefaultProperty(this, true);
+        object ICustomTypeDescriptor.GetEditor(Type editorBaseType) => TypeDescriptor.GetEditor(this, editorBaseType, true);
+        EventDescriptorCollection ICustomTypeDescriptor.GetEvents(Attribute[] attributes) => TypeDescriptor.GetEvents(this, attributes, true);
+        EventDescriptorCollection ICustomTypeDescriptor.GetEvents() => TypeDescriptor.GetEvents(this, true);
+        object ICustomTypeDescriptor.GetPropertyOwner(PropertyDescriptor pd) => this;
 
         // Ayar penceresinin son boyutu/konumu (W = 0: henüz kaydedilmedi)
         [Browsable(false)] public int SettingsX { get; set; }
