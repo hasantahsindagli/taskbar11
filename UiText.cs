@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.ComponentModel;
 
 namespace TaskbarMeterBand
 {
@@ -66,6 +67,18 @@ namespace TaskbarMeterBand
             {"Bandı göster","Show meter"},{"Ayarlar...","Settings..."},{"Windows ile başlat","Start with Windows"},
             {"Kaldır...","Uninstall..."},{"Çıkış","Exit"},{"Kaldır","Uninstall"}
         };
+
+        public static PropertyDescriptor Localize(PropertyDescriptor property, AppSettings settings)
+        {
+            string category = property.Category ?? "";
+            int tabs = category.TakeWhile(c => c == '\\t').Count();
+            string categoryName = category.Substring(tabs);
+            string translatedCategory = new string('\\t', tabs) + T(categoryName, settings);
+            return TypeDescriptor.CreateProperty(property.ComponentType, property,
+                new DisplayNameAttribute(T(property.DisplayName, settings)),
+                new CategoryAttribute(translatedCategory),
+                new DescriptionAttribute(T(property.Description, settings)));
+        }
 
         public static bool IsEnglish(AppSettings settings) => settings != null && settings.UiLanguage == "en";
         public static string T(string value, AppSettings settings)
