@@ -3,9 +3,11 @@ Win10: ayri bir exe, Explorer'a DLL yuklenmez. Win11 (v11): exe + TaskbarMeterHo
 Sistem tepsisinde simgesi vardir.
 
 KURULUM
-  1. GitHub Actions ciktisindan TaskbarMeter.exe dosyasini indirin
-  2. Istediginiz klasore koyup calistirin (yonetici izni gerekmez)
-  3. Tepsi simgesine sag tik -> "Windows ile baslat" isaretleyin (isterseniz)
+  1. GitHub Actions > build > Artifacts bolumunden TaskbarMeter-Windows-x64.zip paketini indirin
+  2. ZIP dosyasini istediginiz klasore cikarin (TaskbarMeter.exe ve TaskbarMeterHook.dll ayni klasorde kalmali)
+  3. TaskbarMeter.exe dosyasini calistirin (yonetici izni gerekmez)
+  4. Tepsi simgesine sag tik -> "Windows ile baslat" isaretleyin (istege bagli)
+  Not: Windows 10 icin EXE tek basina yeterlidir; Windows 11 XAML kancasi icin DLL de ayni klasorde bulunmalidir.
 
 TEPSI MENUSU
   Bandi goster : bandi gorev cubugunda gosterir / gizler
