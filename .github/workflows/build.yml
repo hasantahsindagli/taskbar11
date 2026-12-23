@@ -16,11 +16,24 @@ jobs:
         with:
           dotnet-version: 8.0.x
 
-      - name: Derle (net48, Win10 + Win11)
+      - name: Build TaskbarMeter (net48)
         run: dotnet build TaskbarMeter.csproj -c Release -o out
+
+      - name: Build Windows 11 hook (x64)
+        run: |
+          cmake -S hook -B hook/build -A x64
+          cmake --build hook/build --config Release
+
+      - name: Assemble Windows x64 package
+        run: |
+          Copy-Item "hook/build/Release/TaskbarMeterHook.dll" "out/TaskbarMeterHook.dll"
+          Compress-Archive -Path "out/TaskbarMeter.exe","out/TaskbarMeterHook.dll" -DestinationPath "out/TaskbarMeter-Windows-x64.zip" -Force
 
       - uses: actions/upload-artifact@v4
         with:
-          name: TaskbarMeter
-          path: out/TaskbarMeter.exe
+          name: TaskbarMeter-Windows-x64
+          path: |
+            out/TaskbarMeter.exe
+            out/TaskbarMeterHook.dll
+            out/TaskbarMeter-Windows-x64.zip
           if-no-files-found: error

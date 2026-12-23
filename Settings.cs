@@ -141,6 +141,12 @@ namespace TaskbarMeterBand
     }
 
     /// <summary>Hız birimleri: Mbit/s, Kbit/s, MByte/s, KByte/s.</summary>
+    public class MeterKindConverter : NamedEnumConverter
+    {
+        public static readonly string[] Names = { "Ses", "İndirme", "Yükleme" };
+        public MeterKindConverter() : base(typeof(MeterKind), Names) { }
+    }
+
     public class SpeedUnitConverter : NamedEnumConverter
     {
         public static readonly string[] Names = { "Mbit/s", "Kbit/s", "MByte/s", "KByte/s" };
@@ -253,7 +259,7 @@ namespace TaskbarMeterBand
         [Category(Cat.Veri), DisplayName("Göster")]
         public bool Enabled { get; set; } = true;
 
-        [Category(Cat.Veri), DisplayName("Gösterilecek veri")]
+        [Category(Cat.Veri), DisplayName("Gösterilecek veri"), TypeConverter(typeof(MeterKindConverter))]
         public MeterKind Kind { get; set; } = MeterKind.Ses;
 
         // ---- Alan ----

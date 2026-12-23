@@ -1,0 +1,39 @@
+name: Release TaskbarMeter
+
+on:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 8.0.x
+
+      - name: Build TaskbarMeter (net48)
+        run: dotnet build TaskbarMeter.csproj -c Release -o out
+
+      - name: Build Windows 11 hook (x64)
+        run: |
+          cmake -S hook -B hook/build -A x64
+          cmake --build hook/build --config Release
+
+      - name: Assemble Windows x64 package
+        run: |
+          Copy-Item "hook/build/Release/TaskbarMeterHook.dll" "out/TaskbarMeterHook.dll"
+          Compress-Archive -Path "out/TaskbarMeter.exe","out/TaskbarMeterHook.dll" -DestinationPath "out/TaskbarMeter-Windows-x64.zip" -Force
+
+      - name: Publish GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          name: TaskbarMeter ${{ github.ref_name }}
+          generate_release_notes: true
+          files: out/TaskbarMeter-Windows-x64.zip
