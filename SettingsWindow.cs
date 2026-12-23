@@ -256,7 +256,7 @@ namespace TaskbarMeterBand
 
             if (files.Length == 0)
             {
-                var none = new ToolStripMenuItem("(kayıtlı ön ayar yok)") { Enabled = false };
+                var none = new ToolStripMenuItem(UiText.T("(kayıtlı ön ayar yok)", _s)) { Enabled = false };
                 _presetMenu.Items.Add(none);
             }
             foreach (var f in files)
@@ -265,7 +265,7 @@ namespace TaskbarMeterBand
                 string name = Path.GetFileNameWithoutExtension(file);
                 var item = new ToolStripMenuItem(name);
                 item.Click += (_, __) => ApplyFile(file);
-                var del = new ToolStripMenuItem("Sil");
+                var del = new ToolStripMenuItem(UiText.T("Sil", _s));
                 del.Click += (_, __) =>
                 {
                     if (MessageBox.Show(this, "\"" + name + "\" ön ayarı silinsin mi?", "Ön ayar sil",
@@ -276,7 +276,7 @@ namespace TaskbarMeterBand
                 _presetMenu.Items.Add(item);
             }
             _presetMenu.Items.Add(new ToolStripSeparator());
-            var save = new ToolStripMenuItem("Geçerli görünümü ön ayar olarak kaydet...");
+            var save = new ToolStripMenuItem(UiText.T("Geçerli görünümü ön ayar olarak kaydet...", _s));
             save.Click += (_, __) => SavePreset();
             _presetMenu.Items.Add(save);
         }
