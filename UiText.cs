@@ -96,6 +96,11 @@ namespace TaskbarMeterBand
             {"Açıkken ağdaki paylaşım klasörlerine kopyalanan/taşınan dosyaların (SMB) trafiği indirme/yükleme hızına katılmaz. Kapalıyken ağ kartının tüm trafiği sayılır. Yalnızca SMB düşülür; FTP gibi diğer yerel ağ trafiği hâlâ sayılır.","When enabled, SMB file copies to/from network shares are excluded from download/upload speeds. Other network traffic, such as FTP, is still counted."},
             {"Açıkken sayılar ve barlar yeni değere sıçramadan akıcı biçimde yaklaşır.","When enabled, numbers and bars smoothly approach new values instead of jumping."},
             {"Bir göstergede hem tek tık hem çift tık eylemi varsa, çift tık olup olmadığını anlamak için tek tık bu kadar bekletilir. 150-1000.","If both single-click and double-click actions are assigned, the single click waits this long to determine whether a double-click follows. 150-1000."}
+            {"ön ayarı silinsin mi?","delete this preset?"},{"zaten var. Üzerine yazılsın mı?","already exists. Overwrite it?"},
+            {"Kaydedilemedi: ","Could not save: "},{"Okunamadı: ","Could not read: "},{"Dışa aktarılamadı: ","Could not export: "},
+            {"Bu dosya geçerli bir ayar dosyası değil ya da başka bir sürümden.","This file is not a valid settings file or belongs to another version."},
+            {"Görünüm ayarları varsayılana döndürülsün mü? (Ses cihazı, ağ bağdaştırıcısı ve ölçüm aralığı korunur.)","Restore appearance settings to defaults? (Audio device, network adapter and sampling interval will be preserved.)"},
+            {"Ayarlar","Settings"},{"Ön ayar sil","Delete preset"},{"Ön ayar kaydet","Save preset"}
         };
 
         public static PropertyDescriptor Localize(PropertyDescriptor property, AppSettings settings)
