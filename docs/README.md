@@ -4,7 +4,13 @@ This folder contains the bilingual TaskbarMeter landing page (English by default
 
 ## Preview locally
 
-Open `index.html` in a browser. No build step is required.
+From the repository root, copy the screenshots into the website folder, then open `docs/index.html`:
+
+```powershell
+Copy-Item -Recurse -Force .\Caps .\docs\Caps
+```
+
+No website build step is required.
 
 ## Publish with GitHub Pages
 
@@ -12,7 +18,7 @@ After merging this website into `main`:
 
 1. Open repository **Settings → Pages**.
 2. Under **Build and deployment → Source**, select **GitHub Actions**.
-3. The `Deploy TaskbarMeter website` workflow will publish the `docs/` folder automatically after changes reach `main`.
+3. The `Deploy TaskbarMeter website` workflow copies the real screenshots into the site artifact and publishes the `docs/` folder automatically after changes reach `main`.
 4. The expected site address is `https://hasantahsindagli.github.io/taskbar11/`.
 
 You can also start the workflow manually from the repository's **Actions** tab.
