@@ -169,7 +169,7 @@ namespace TaskbarMeterBand
             _bPreset.Text = UiText.T("Ön ayarlar ▾", _s);
             _bExport.Text = UiText.T("Dışa aktar...", _s);
             _bImport.Text = UiText.T("İçe aktar...", _s);
-            _bReset.Text = UiText.T(UiText.T("Varsayılana dön", _s), _s);
+            _bReset.Text = UiText.T("Varsayılana dön", _s);
             _picNote.Text = UiText.T("Önizleme için bant görünür olmalı", _s);
             _tabs.TabPages[0].Text = UiText.T("Genel", _s);
             for (int i = 0; i < _slotGrids.Length; i++) _tabs.TabPages[i + 1].Text = UiText.T(SlotTitle(_s.Slots[i]), _s);
@@ -268,7 +268,7 @@ namespace TaskbarMeterBand
                 var del = new ToolStripMenuItem(UiText.T("Sil", _s));
                 del.Click += (_, __) =>
                 {
-                    if (MessageBox.Show(this, "\"" + name + "\" ön ayarı silinsin mi?", UiText.T("Ön ayar sil", _s),
+                    if (MessageBox.Show(this, "\"" + name + "\" " + UiText.T("ön ayarı silinsin mi?", _s), UiText.T("Ön ayar sil", _s),
                             MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes) return;
                     try { File.Delete(file); } catch (Exception ex) { Log.Write("Ön ayar silinemedi: " + ex.Message); }
                 };
@@ -290,11 +290,11 @@ namespace TaskbarMeterBand
             try
             {
                 string path = Path.Combine(AppSettings.PresetDir, name + ".xml");
-                if (File.Exists(path) && MessageBox.Show(this, "\"" + name + "\" zaten var. Üzerine yazılsın mı?", "Ön ayar kaydet",
+                if (File.Exists(path) && MessageBox.Show(this, "\"" + name + "\" " + UiText.T("zaten var. Üzerine yazılsın mı?", _s), UiText.T("Ön ayar kaydet", _s),
                         MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes) return;
                 _s.WriteFile(path);
             }
-            catch (Exception ex) { MessageBox.Show(this, "Kaydedilemedi: " + ex.Message, "Ön ayar kaydet"); }
+            catch (Exception ex) { MessageBox.Show(this, UiText.T("Kaydedilemedi: ", _s) + ex.Message, UiText.T("Ön ayar kaydet", _s)); }
         }
 
         void ApplyFile(string path)
@@ -302,11 +302,11 @@ namespace TaskbarMeterBand
             try
             {
                 var src = AppSettings.ReadFile(path);
-                if (src == null) { MessageBox.Show(this, UiText.T("Bu dosya geçerli bir ayar dosyası değil ya da başka bir sürümden.", _s), "Ayarlar"); return; }
+                if (src == null) { MessageBox.Show(this, UiText.T("Bu dosya geçerli bir ayar dosyası değil ya da başka bir sürümden.", _s), UiText.T("Ayarlar", _s)); return; }
                 _s.ApplyLook(src);
                 Applied();
             }
-            catch (Exception ex) { MessageBox.Show(this, "Okunamadı: " + ex.Message, "Ayarlar"); }
+            catch (Exception ex) { MessageBox.Show(this, UiText.T("Okunamadı: ", _s) + ex.Message, UiText.T("Ayarlar", _s)); }
         }
 
         // ---------- dışa / içe aktarma, sıfırlama ----------
@@ -317,13 +317,13 @@ namespace TaskbarMeterBand
             {
                 if (dlg.ShowDialog(this) != DialogResult.OK) return;
                 try { _s.WriteFile(dlg.FileName); }
-                catch (Exception ex) { MessageBox.Show(this, "Dışa aktarılamadı: " + ex.Message, "Ayarlar"); }
+                catch (Exception ex) { MessageBox.Show(this, UiText.T("Dışa aktarılamadı: ", _s) + ex.Message, UiText.T("Ayarlar", _s)); }
             }
         }
 
         void Import()
         {
-            using (var dlg = new OpenFileDialog { Title = UiText.T("Ayarları içe aktar", _s), Filter = "Ayar dosyası (*.xml)|*.xml" })
+            using (var dlg = new OpenFileDialog { Title = UiText.T("Ayarları içe aktar", _s), Filter = UiText.T("Ayar dosyası (*.xml)|*.xml", _s) })
             {
                 if (dlg.ShowDialog(this) != DialogResult.OK) return;
                 ApplyFile(dlg.FileName);
