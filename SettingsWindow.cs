@@ -169,7 +169,7 @@ namespace TaskbarMeterBand
             _bPreset.Text = UiText.T("Ön ayarlar ▾", _s);
             _bExport.Text = UiText.T("Dışa aktar...", _s);
             _bImport.Text = UiText.T("İçe aktar...", _s);
-            _bReset.Text = UiText.T("Varsayılana dön", _s);
+            _bReset.Text = UiText.T(UiText.T("Varsayılana dön", _s), _s);
             _picNote.Text = UiText.T("Önizleme için bant görünür olmalı", _s);
             _tabs.TabPages[0].Text = UiText.T("Genel", _s);
             for (int i = 0; i < _slotGrids.Length; i++) _tabs.TabPages[i + 1].Text = UiText.T(SlotTitle(_s.Slots[i]), _s);
@@ -268,7 +268,7 @@ namespace TaskbarMeterBand
                 var del = new ToolStripMenuItem(UiText.T("Sil", _s));
                 del.Click += (_, __) =>
                 {
-                    if (MessageBox.Show(this, "\"" + name + "\" ön ayarı silinsin mi?", "Ön ayar sil",
+                    if (MessageBox.Show(this, "\"" + name + "\" ön ayarı silinsin mi?", UiText.T("Ön ayar sil", _s),
                             MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes) return;
                     try { File.Delete(file); } catch (Exception ex) { Log.Write("Ön ayar silinemedi: " + ex.Message); }
                 };
@@ -283,7 +283,7 @@ namespace TaskbarMeterBand
 
         void SavePreset()
         {
-            string name = AskName("Ön ayar adı:", "Ön ayar kaydet");
+            string name = AskName(UiText.T("Ön ayar adı:", _s), UiText.T("Ön ayar kaydet", _s));
             if (string.IsNullOrWhiteSpace(name)) return;
             foreach (char c in Path.GetInvalidFileNameChars()) name = name.Replace(c, '_');
             name = name.Trim();
@@ -302,7 +302,7 @@ namespace TaskbarMeterBand
             try
             {
                 var src = AppSettings.ReadFile(path);
-                if (src == null) { MessageBox.Show(this, "Bu dosya geçerli bir ayar dosyası değil ya da başka bir sürümden.", "Ayarlar"); return; }
+                if (src == null) { MessageBox.Show(this, UiText.T("Bu dosya geçerli bir ayar dosyası değil ya da başka bir sürümden.", _s), "Ayarlar"); return; }
                 _s.ApplyLook(src);
                 Applied();
             }
@@ -313,7 +313,7 @@ namespace TaskbarMeterBand
 
         void Export()
         {
-            using (var dlg = new SaveFileDialog { Title = "Ayarları dışa aktar", Filter = "Ayar dosyası (*.xml)|*.xml", FileName = "TaskbarMeter-ayarlar.xml" })
+            using (var dlg = new SaveFileDialog { Title = UiText.T("Ayarları dışa aktar", _s), Filter = UiText.T("Ayar dosyası (*.xml)|*.xml", _s), FileName = "TaskbarMeter-ayarlar.xml" })
             {
                 if (dlg.ShowDialog(this) != DialogResult.OK) return;
                 try { _s.WriteFile(dlg.FileName); }
@@ -323,7 +323,7 @@ namespace TaskbarMeterBand
 
         void Import()
         {
-            using (var dlg = new OpenFileDialog { Title = "Ayarları içe aktar", Filter = "Ayar dosyası (*.xml)|*.xml" })
+            using (var dlg = new OpenFileDialog { Title = UiText.T("Ayarları içe aktar", _s), Filter = "Ayar dosyası (*.xml)|*.xml" })
             {
                 if (dlg.ShowDialog(this) != DialogResult.OK) return;
                 ApplyFile(dlg.FileName);
@@ -350,8 +350,8 @@ namespace TaskbarMeterBand
             {
                 var lb = new Label { Text = prompt, Left = 10, Top = 10, AutoSize = true };
                 var tb = new TextBox { Left = 10, Top = 32, Width = 300 };
-                var ok = new Button { Text = "Tamam", Left = 154, Top = 58, Width = 75, DialogResult = DialogResult.OK };
-                var cancel = new Button { Text = "İptal", Left = 235, Top = 58, Width = 75, DialogResult = DialogResult.Cancel };
+                var ok = new Button { Text = UiText.T("Tamam", _s), Left = 154, Top = 58, Width = 75, DialogResult = DialogResult.OK };
+                var cancel = new Button { Text = UiText.T("İptal", _s), Left = 235, Top = 58, Width = 75, DialogResult = DialogResult.Cancel };
                 f.Controls.AddRange(new Control[] { lb, tb, ok, cancel });
                 f.AcceptButton = ok; f.CancelButton = cancel;
                 return f.ShowDialog(this) == DialogResult.OK ? tb.Text : null;
