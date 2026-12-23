@@ -34,7 +34,7 @@ namespace TaskbarMeterBand
             {"Arka plan rengi","Background color"},{"Arka planı şeffaf yap (gerçek şeffaflık; ClearType kapanır, yazı gri tonlamalı yumuşatılır)","Transparent background (ClearType is disabled and text uses grayscale antialiasing)"},
             {"ClearType yazı","ClearType text"},{"Rainbow glow boyutu","Rainbow glow radius"},{"Rainbow glow gücü (0-100)","Rainbow glow strength"},
             {"1. renk (ses düşük)","Color 1 (low volume)"},{"2. renk (ses orta)","Color 2 (medium volume)"},{"3. renk (ses yüksek)","Color 3 (high volume)"},
-            {"Rainbow glow gücü (0-100)","Rainbow glow strength"},{"Rainbow glow boyutu","Rainbow glow radius"},
+            
             {"Border / parlama rengi","Border / glow color"},{"Parlama yarıçapı (piksel)","Glow radius (pixels)"},{"Parlama gücü (0-100)","Glow strength (0-100)"},
             {"Yazı X konumu (gösterge içi)","Text X position (inside meter)"},{"Yazı hizası (gösterge genişliğine göre)","Text alignment (relative to meter width)"},
             {"Yazı Y konumu (ortaya göre, - yukarı)","Text Y position (relative to center; negative = up)"},
@@ -68,12 +68,12 @@ namespace TaskbarMeterBand
             {"Bandı göster","Show meter"},{"Ayarlar...","Settings..."},{"Windows ile başlat","Start with Windows"},
             {"Kaldır...","Uninstall..."},{"Çıkış","Exit"},{"Kaldır","Uninstall"},
             {"Sıra numarası (küçük sayı daha solda: 1 = en solda, 3 = en sağda)","Order (lower number appears farther left: 1 = leftmost, 3 = rightmost)"},
-            {"Parlama yarıçapı (piksel)","Glow radius (pixels)"},{"Parlama gücü (0-100)","Glow strength (0-100)"},
+            
             {"1. renk yüzdesi (bu seviyeye kadar sabit)","Color 1 percentage (held constant up to this level)"},
             {"2. renk yüzdesi (bu seviyede tam 2. renk)","Color 2 percentage (reaches color 2 at this level)"},
             {"3. renk yüzdesi (bu seviyede tam 3. renk)","Color 3 percentage (reaches color 3 at this level)"},
             {"Bar resmi (PNG/JPG/BMP; boş = bar rengi)","Bar image (PNG/JPG/BMP; empty = bar color)"},
-            {"Bar köşe yuvarlaklığı (0 = köşeli, 100 = tam yuvarlak)","Bar corner radius (0 = square, 100 = fully rounded)"},
+            
             {"Yerel ağ (SMB) dosya trafiğini hızdan düş","Exclude local network (SMB) file traffic from speed"},
             {"Referans yükseklik (piksel) - dikey konumlar bunun ortasına göre","Reference height (pixels) - vertical positions are relative to its center"},
             {"Bant genişliği (piksel, yalnızca Windows 11; 0 = otomatik, sayı = gerçek piksel)","Meter width (pixels, Windows 11 only; 0 = automatic, number = actual pixels)"},
@@ -101,7 +101,7 @@ namespace TaskbarMeterBand
             {"Kaydedilemedi: ","Could not save: "},{"Okunamadı: ","Could not read: "},{"Dışa aktarılamadı: ","Could not export: "},
             {"Bu dosya geçerli bir ayar dosyası değil ya da başka bir sürümden.","This file is not a valid settings file or belongs to another version."},
             {"Görünüm ayarları varsayılana döndürülsün mü? (Ses cihazı, ağ bağdaştırıcısı ve ölçüm aralığı korunur.)","Restore appearance settings to defaults? (Audio device, network adapter and sampling interval will be preserved.)"},
-            {"Ayarlar","Settings"},{"Ön ayar sil","Delete preset"},{"Ön ayar kaydet","Save preset"}
+            
         };
 
         public static PropertyDescriptor Localize(PropertyDescriptor property, AppSettings settings)
