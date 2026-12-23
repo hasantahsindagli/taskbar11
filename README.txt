@@ -1,9 +1,6 @@
 TaskbarMeter - gorev cubuguna gomulen ses / indirme / yukleme gostergesi (Windows 10 ve Windows 11)
-Ayri bir exe: Explorer'a DLL yuklenmez. Sistem tepsisinde simgesi vardir.
-
-ESKI DLL SURUMUNU KALDIRMA (bir kez)
-  1. Gorev cubugunda sag tik -> Arac cubuklari -> Taskbar Meter isaretini kaldirin
-  2. Eski surumun uninstall.bat dosyasini yonetici olarak calistirin
+Win10: ayri bir exe, Explorer'a DLL yuklenmez. Win11 (v11): exe + TaskbarMeterHook.dll (Explorer'a yuklenir, asagiya bakin).
+Sistem tepsisinde simgesi vardir.
 
 KURULUM
   1. GitHub Actions ciktisindan TaskbarMeter.exe dosyasini indirin
@@ -42,3 +39,50 @@ YENI (v10)
   - Bant uzerinde fare tekerlegi: yukari = Windows sesi artar, asagi = azalir (sessizdeyken artirmak sesi acar).
   - Genel > Kaynaklar > "Fare tekerlegi ses kademesi": her tik kac puan degissin (varsayilan 2, 1-100).
 
+WINDOWS 11 - XAML KANCASI (v11)
+  - Dosyalar: TaskbarMeter.exe + TaskbarMeterHook.dll (AYNI klasorde). DLL yoksa eski gomme yolu (SetParent) kullanilir.
+  - Bant, gorev cubugunun XAML agacinda SystemTrayFrame'in yanina AYRILMIS bir sutun olarak eklenir:
+    gorev dugmeleri/widget/rozet bandin altina girmez, bant kaymaz, konumu yalniz Ayarlar'dan degisir.
+  - exe cizimi yapar (ayni GDI+ kodu), kareleri paylasilan bellekle kancaya yollar; fare tekerlegi, cift tik ve
+    sag tik olaylari kancadan exe'ye geri gelir.
+  - Kanca DLL'i Explorer icinde calisir. Her sey "fail-closed": agac beklenenden farkliysa gorev cubuguna dokunmaz.
+  - Cikis: bandi ve ayrilan alani temiz kaldirir. Explorer yeniden baslarsa exe DLL'i tekrar yukler.
+  - Guncelleme: exe ve DLL'i degistirip exe'yi yeniden baslatin. Exe, DLL'i icerigine gore adlandirip Setting\hook\ altina kopyalar;
+    yeni surum farkli adla yuklenir, eski kanca kendini sokup ceker. Explorer'i yeniden baslatmak gerekmez.
+    (Eski surumden ilk gecis: bir kez Windows Gezgini'ni yeniden baslatin, yoksa iki bant gorunur.)
+  - Kaldirma: tepsi menusu > Kaldir... (bandi soker, baslatma kaydini siler, istenirse Setting klasorunu de siler).
+  - Kanca gunlugu: <exe klasoru>\Setting\hook-log.txt  (ilk takilista gorev cubugu agacinin dokumu "AGAC" satirlari da yazilir)
+  - Sorun olursa Setting\log.txt ve Setting\hook-log.txt dosyalarini gonderin.
+  - Yalnizca x64 ve ana monitordeki gorev cubugu.
+
+
+YENI (v12)
+  - Yumusak gecis animasyonu (Genel > Duzen > "Yumusak gecis animasyonu").
+  - Gosterge basina "Cift tik eylemi" (Veri bolumu): varsayilan / ayarlar / sessize al / hicbir sey.
+  - Ayar penceresi: ustte buyuk canli onizleme; sekmeler Genel / Ses / Indirme / Yukleme;
+    "On ayarlar" (Setting\Presets), "Disa aktar", "Ice aktar", "Varsayilana don".
+    On ayar/ice aktarma gorunumu degistirir; ses cihazi, ag baglastiricisi, olcum araligi, SMB ve ses kademesi korunur.
+  - Ayarlar degistirildikce kisa gecikmeyle kaydedilir; okunamayan/eski surum ayar dosyasi silinmez,
+    Setting\settings.eski-<tarih>.xml olarak yedeklenir. Son kayit oncesi surum settings.xml.bak'ta tutulur.
+  - Ag: baglastiricilar tek tek izlenir (VPN baglanip kopunca hiz sicramaz), uykudan donuste ilk olcum atlanir,
+    Otomatik modda VPN + fiziksel kart birlikteyse yalniz VPN sayilir (cift sayim olmaz).
+  - Ses: secili cihaz yoksa varsayilanin sesi gosterilmez ("--"); sessizdeyken "M" gosterilir.
+
+YENI (v13)
+  - Fare eylemleri: Ses / Indirme / Yukleme sekmelerinde "Fare eylemleri" bolumu. Her gosterge icin ayri atanir:
+    sol tek tik, sol cift tik, orta tus, sag tus, yan tus 1 (X1), yan tus 2 (X2). Fare tekerlegi yalniz ses seviyesi icindir.
+    Eylemler: oynat/duraklat, oynat, duraklat, sonraki/onceki parca, sessize al/ac, mute acik, mute kapali,
+    Windows ses penceresi (Kayittan yurutme), sonraki/onceki ag baglastiricisi, Ag ve Paylasim Merkezi,
+    tikla / cift tikla / orta tik / sag tik gonder, bu programin ayarlari, sonraki/onceki ses cihazi, bandi gizle, bant menusu.
+  - Windows'ta "oynat" ve "duraklat" icin ayri medya tusu yok; ikisi de oynat/duraklat tusunu gonderir.
+  - Sol tek tik ile cift tik birlikte atanirsa tek tik "Tek tik bekleme suresi" (Genel > Duzen) kadar gecikir.
+  - X1/X2 disindaki fazladan fare tuslari Windows'a ayri tus olarak gelmez; fare surucusunden X1/X2'ye atayin.
+  - Ag/ses cihazi degisince bantta 2 saniye adi gorunur.
+  - Sessizdeyken yazi "⊘" olur, cerceve ve parlama kirmiziya doner (renk: Ses > Sessiz durumu).
+  - DLL degisti (orta/X1/X2 olaylari): yeni DLL otomatik yuklenir, yeni exe + DLL'yi birlikte koyun.
+
+YENI (v15)
+  - Sessiz sembolu: karakter, font, boyut (%), X/Y konumu ve istege bagli PNG/JPG/BMP resim (genislik x yukseklik) Ses > "Sessiz durumu" altinda.
+    Varsayilan konum rakamlarin dikey ortasidir; X/Y ile ince ayar yapilir.
+  - Bant menusu artik tiklanan monitorun icinde acilir (alttaki monitore tasmaz).
+  - Ayar penceresi son boyut/konumunu hatirlar; onizleme bandi ortalar.

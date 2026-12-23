@@ -30,10 +30,10 @@ namespace TaskbarMeterBand
         Thread _sampler;
         volatile bool _stop;
         volatile bool _sampleDirty;
-        double _sVol = -1, _sDown, _sUp;     // ölçüm iş parçacığı yazar
+        double _sVol = -3, _sDown, _sUp;     // ölçüm iş parçacığı yazar
         double _sPeak, _pk;                  // çıkıştaki ses şiddeti (yumuşatılmış, 0..1 görsel oran); _pk çizim kopyası
         long _lastPeakDirty;
-        double _vol = -1, _dl, _ul;          // çizimde kullanılan anlık kopya (yalnız arayüz iş parçacığı)
+        double _vol = -3, _dl, _ul;          // çizimde kullanılan anlık kopya (yalnız arayüz iş parçacığı)
 
         double _lastWidth;
         int _ticks;
@@ -91,8 +91,217 @@ namespace TaskbarMeterBand
         [DllImport("user32.dll")]
         static extern IntPtr GetParent(IntPtr hwnd);
 
+        // ---- Win11 kanca kipi: bant görünmez, kareler bitmap olarak üretilip Explorer'daki kancaya gönderilir ----
+        bool _frameMode;
+        float _frameScale = 1f;
+
+        /// <summary>Kare kipinde çizim gerektiğinde (veri/ayar değişti) tetiklenir.</summary>
+        public event Action FrameDirty;
+
+        /// <summary>Kare kipine geç: pencereye çizim yok, ölçek (DPI/96) dışarıdan verilir.</summary>
+        public void EnterFrameMode(float scale)
+        {
+            _frameMode = true;
+            _frameScale = scale > 0f ? scale : 1f;
+        }
+
+        /// <summary>Görev çubuğunun DPI ölçeği değişirse çağrılır.</summary>
+        public void SetFrameScale(float scale)
+        {
+            if (scale > 0f && Math.Abs(scale - _frameScale) > 0.001f) { _frameScale = scale; _lastWidth = -1; }
+        }
+
+        /// <summary>Kancadan gelen tekerlek olayı (delta: +120 yukarı).</summary>
+        public void InjectWheel(int delta) { Interlocked.Add(ref _wheelDelta, delta); }
+
+        /// <summary>Kancadan gelen fare tuşu olayı (px: bitmap x pikseli).</summary>
+        public void InjectButton(MouseTrigger t, int px) { HandleButton(t, px); }
+
+        public event Action MenuRequested;
+        public event Action HideRequested;
+
+        MouseAction Effective(SlotSettings slot, MouseTrigger t, MeterKind kind)
+        {
+            MouseAction a = MouseAction.Yok;
+            if (slot != null)
+                switch (t)
+                {
+                    case MouseTrigger.SolTek: a = slot.ActLeft; break;
+                    case MouseTrigger.SolCift: a = slot.ActDouble; break;
+                    case MouseTrigger.Orta: a = slot.ActMiddle; break;
+                    case MouseTrigger.Sag: a = slot.ActRight; break;
+                    case MouseTrigger.X1: a = slot.ActX1; break;
+                    case MouseTrigger.X2: a = slot.ActX2; break;
+                }
+            else if (t == MouseTrigger.SolCift || t == MouseTrigger.Sag) a = MouseAction.Varsayilan;
+            if (a != MouseAction.Varsayilan) return a;
+            switch (t)
+            {
+                case MouseTrigger.SolCift: return kind == MeterKind.Ses ? MouseAction.MuteToggle : MouseAction.Ayarlar;
+                case MouseTrigger.Sag: return MouseAction.Menu;
+                default: return MouseAction.Yok;
+            }
+        }
+
+        long _ignoreUntil, _lastDouble, _pendingAt;
+        bool _pending;
+        MouseAction _pendingAct;
+        MeterKind _pendingKind;
+        readonly System.Collections.Concurrent.ConcurrentQueue<Action> _audioQ = new System.Collections.Concurrent.ConcurrentQueue<Action>();
+        volatile string _toast;
+        long _toastUntil;
+
+        void HandleButton(MouseTrigger t, int x)
+        {
+            long now = Clock.ElapsedMilliseconds;
+            if (now < _ignoreUntil) return;   // kendi gönderdiğimiz sentetik tıkları yok say
+            var k = SlotAt(x);
+            MeterKind kind = k ?? MeterKind.Indirme;
+            var slot = k == null ? null : _s.Slots.FirstOrDefault(z => z.Kind == kind);
+            var act = Effective(slot, t, kind);
+            Log.Write("Bant fare: " + t + " x=" + x + " gösterge=" + k + " eylem=" + act);
+
+            if (t == MouseTrigger.SolTek)
+            {
+                if (now - _lastDouble < 400) return;   // çift tıkın ikinci dokunuşu
+                if (act == MouseAction.Yok) return;
+                if (Effective(slot, MouseTrigger.SolCift, kind) != MouseAction.Yok)
+                {
+                    _pending = true; _pendingAct = act; _pendingKind = kind;
+                    _pendingAt = now + Math.Max(150, Math.Min(1000, _s.ClickWaitMs));
+                    return;
+                }
+            }
+            else if (t == MouseTrigger.SolCift) { _lastDouble = now; _pending = false; }
+
+            Perform(act, kind);
+        }
+
+        void Perform(MouseAction act, MeterKind kind)
+        {
+            try
+            {
+                switch (act)
+                {
+                    case MouseAction.Yok: case MouseAction.Varsayilan: return;
+                    case MouseAction.PlayPause: case MouseAction.Play: case MouseAction.Pause:
+                    case MouseAction.Next: case MouseAction.Prev:
+                        MouseActions.MediaKey(act); return;
+                    case MouseAction.MuteToggle: _muteRequest = true; return;
+                    case MouseAction.MuteOn: { string d = _s.AudioDevice; _audioQ.Enqueue(() => AudioMonitor.SetMute(d, true)); return; }
+                    case MouseAction.MuteOff: { string d = _s.AudioDevice; _audioQ.Enqueue(() => AudioMonitor.SetMute(d, false)); return; }
+                    case MouseAction.SesPenceresi: MouseActions.SoundDialog(); return;
+                    case MouseAction.AgMerkezi: MouseActions.NetworkCenter(); return;
+                    case MouseAction.SonrakiBag: CycleAdapter(1); return;
+                    case MouseAction.OncekiBag: CycleAdapter(-1); return;
+                    case MouseAction.SonrakiSesCihazi: CycleAudio(1); return;
+                    case MouseAction.OncekiSesCihazi: CycleAudio(-1); return;
+                    case MouseAction.Click: case MouseAction.DoubleClick: case MouseAction.MiddleClick: case MouseAction.RightClick:
+                        _ignoreUntil = Clock.ElapsedMilliseconds + 700;
+                        MouseActions.Click(act); return;
+                    case MouseAction.Ayarlar: { var h = SettingsRequested; if (h != null) h(); return; }
+                    case MouseAction.Menu: { var h = MenuRequested; if (h != null) h(); return; }
+                    case MouseAction.BandiGizle: { var h = HideRequested; if (h != null) h(); return; }
+                }
+            }
+            catch (Exception ex) { Log.Write("Fare eylemi başarısız (" + act + "): " + ex.Message); }
+        }
+
+        void CycleAdapter(int dir)
+        {
+            var names = NetMonitor.ListAdapterNames();
+            if (names.Count < 2) return;
+            int i = names.IndexOf(_s.Adapter);
+            if (i < 0) i = 0;
+            i = ((i + dir) % names.Count + names.Count) % names.Count;
+            _s.Adapter = names[i];
+            _s.SaveSoon();
+            ShowToast("Ağ: " + names[i]);
+        }
+
+        void CycleAudio(int dir)
+        {
+            string cur = _s.AudioDevice;
+            _audioQ.Enqueue(() =>
+            {
+                string n = AudioMonitor.CycleDevice(cur, dir);
+                if (n == cur) return;
+                _s.AudioDevice = n;
+                _s.SaveSoon();
+                ShowToast("Ses: " + n);
+            });
+        }
+
+        void ShowToast(string text)
+        {
+            _toastUntil = Clock.ElapsedMilliseconds + 2000;
+            _toast = text;
+            _sampleDirty = true;
+        }
+
+        /// <summary>
+        /// Kare kipinde bir kareyi çizip dest'e (w*h*4 bayt, önceden çarpılmış BGRA) yazar.
+        /// Saydam arka planda piksel başına alfa, değilse opak arka plan rengi (ClearType ayarına uyar).
+        /// </summary>
+        byte[] _frameBuf;
+
+        public bool RenderFrame(int w, int h, IntPtr dest)
+        {
+            try
+            {
+                bool alpha = _s.TransparentBackground;
+                int n = w * h * 4;
+                using (var bmp = new Bitmap(w, h, alpha ? PixelFormat.Format32bppPArgb : PixelFormat.Format32bppRgb))
+                {
+                    using (var g = Graphics.FromImage(bmp))
+                    {
+                        if (alpha) { g.Clear(Color.Transparent); DrawAll(g, w, h, false); }
+                        else { g.Clear(_s.BackgroundColor); DrawAll(g, w, h, _s.ClearType); }
+                    }
+                    var data = bmp.LockBits(new Rectangle(0, 0, w, h), ImageLockMode.ReadOnly, bmp.PixelFormat);
+                    try
+                    {
+                        if (_frameBuf == null || _frameBuf.Length != n) _frameBuf = new byte[n];   // her karede büyük dizi ayırma
+                        var buf = _frameBuf;
+                        if (data.Stride == w * 4) Marshal.Copy(data.Scan0, buf, 0, n);
+                        else for (int y = 0; y < h; y++) Marshal.Copy(IntPtr.Add(data.Scan0, y * data.Stride), buf, y * w * 4, w * 4);
+                        if (!alpha) for (int i = 3; i < n; i += 4) buf[i] = 255;   // Format32bppRgb'de 4. bayt tanımsız
+                        Marshal.Copy(buf, 0, dest, n);
+                    }
+                    finally { bmp.UnlockBits(data); }
+                }
+                return true;
+            }
+            catch (Exception ex) { Log.Write("Kare çizim hatası: " + ex.Message); return false; }
+        }
+
+        float _previewScale;
+
+        /// <summary>Ayar penceresi için canlı önizleme: bandın şimdiki değerlerle çizilmiş bir kopyası (scale: büyütme).</summary>
+        public Bitmap RenderPreview(float scale)
+        {
+            if (scale <= 0f) scale = 1f;
+            int w = Math.Max(40, (int)Math.Ceiling(_s.ContentWidth() * scale));
+            int h = Math.Max(24, (int)Math.Ceiling(Math.Max(_s.RefHeight, 24) * scale));
+            var bmp = new Bitmap(w, h, PixelFormat.Format32bppPArgb);
+            _previewScale = scale;
+            try
+            {
+                using (var g = Graphics.FromImage(bmp))
+                {
+                    g.Clear(_s.TransparentBackground ? Color.FromArgb(32, 32, 32) : _s.BackgroundColor);
+                    DrawAll(g, w, h, !_s.TransparentBackground && _s.ClearType);
+                }
+            }
+            catch (Exception ex) { Log.Write("Önizleme çizilemedi: " + ex.Message); }
+            finally { _previewScale = 0f; }
+            return bmp;
+        }
+
         float GetScale()
         {
+            if (_previewScale > 0f) return _previewScale;
+            if (_frameMode) return _frameScale;
             if (_cachedScale > 0f) return _cachedScale;
             try
             {
@@ -143,19 +352,31 @@ namespace TaskbarMeterBand
             _timer.Tick += (_, __) => Tick();
             _timer.Start();
 
-            MouseDoubleClick += (_, e) =>
+            MouseDoubleClick += (_, e) => { if (e.Button == MouseButtons.Left) HandleButton(MouseTrigger.SolCift, e.X); };
+            MouseClick += (_, e) =>
             {
-                // Ses göstergesine çift tık: sessize al / aç. Diğer göstergelerde ayarlar açılır.
-                Log.Write("Bant çift tık x=" + e.X + " gösterge=" + SlotAt(e.X));
-                if (SlotAt(e.X) == MeterKind.Ses) { _muteRequest = true; return; }
-                var h = SettingsRequested; if (h != null) h();
+                if (e.Button == MouseButtons.Left) HandleButton(MouseTrigger.SolTek, e.X);
+                else if (e.Button == MouseButtons.Middle) HandleButton(MouseTrigger.Orta, e.X);
+                else if (e.Button == MouseButtons.XButton1) HandleButton(MouseTrigger.X1, e.X);
+                else if (e.Button == MouseButtons.XButton2) HandleButton(MouseTrigger.X2, e.X);
             };
+            Microsoft.Win32.SystemEvents.PowerModeChanged += OnPowerMode;
+        }
+
+        volatile bool _netReset;
+        void OnPowerMode(object sender, Microsoft.Win32.PowerModeChangedEventArgs e)
+        {
+            if (e.Mode == Microsoft.Win32.PowerModes.Resume) _netReset = true;   // uykudan dönüşte ilk ölçüm geçersiz
         }
 
         protected override void Dispose(bool disposing)
         {
             _stop = true;
-            if (disposing) _timer.Dispose();
+            if (disposing)
+            {
+                try { Microsoft.Win32.SystemEvents.PowerModeChanged -= OnPowerMode; } catch { }
+                _timer.Dispose();
+            }
             base.Dispose(disposing);
         }
 
@@ -181,6 +402,9 @@ namespace TaskbarMeterBand
             {
                 try
                 {
+                    if (_netReset) { _netReset = false; _net.Reset(); }
+                    Action qa;
+                    while (_audioQ.TryDequeue(out qa)) { try { qa(); } catch (Exception ex) { Log.Write("Ses eylemi hatası: " + ex.Message); } }
                     if (_muteRequest) { _muteRequest = false; AudioMonitor.ToggleMute(_s.AudioDevice); }
                     int wd = Interlocked.Exchange(ref _wheelDelta, 0);
                     if (wd != 0)
@@ -205,11 +429,13 @@ namespace TaskbarMeterBand
                         if (pk < 0.01) pk = 0;
                     }
                     long now = Clock.ElapsedMilliseconds;
+                    bool newNet = false;
                     if (now - lastNet >= Math.Max(200, _s.RefreshMs))
                     {
-                        _net.Sample(_s.Adapter);
+                        _net.Sample(_s.Adapter, _s.ExcludeSmb);
                         lastNet = now;
                         _sampleDirty = true;
+                        newNet = true;
                     }
                     lock (_lock)
                     {
@@ -219,11 +445,13 @@ namespace TaskbarMeterBand
                         _sVol = v;
                         _sDown = _net.DownBytesPerSec;
                         _sUp = _net.UpBytesPerSec;
+                        if (newNet) { PushHist(_histDl, _sDown); PushHist(_histUl, _sUp); }
                     }
                 }
                 catch (Exception ex) { Log.Write("Ölçüm hatası: " + ex.Message); }
                 Thread.Sleep(33);
             }
+            try { _net.DisposeResources(); } catch { }
         }
 
         // ---------- pencere olayları ----------
@@ -232,7 +460,7 @@ namespace TaskbarMeterBand
         {
             try
             {
-                if (!IsHandleCreated) return;
+                if (_frameMode || !IsHandleCreated) return;
                 NativeRect r, pr = default(NativeRect);
                 if (!GetWindowRect(Handle, out r)) return;
                 IntPtr p = GetParent(Handle);
@@ -290,7 +518,7 @@ namespace TaskbarMeterBand
         {
             try
             {
-                if (!IsHandleCreated) return;
+                if (_frameMode || !IsHandleCreated) return;
                 int ex = GetWindowLong(Handle, GWL_EXSTYLE);
                 if (_s.TransparentBackground)
                 {
@@ -345,6 +573,33 @@ namespace TaskbarMeterBand
             }
         }
 
+        long _animStamp;
+
+        static double Ease(double cur, double target, double f)
+        {
+            if (Math.Abs(target - cur) < 0.02 + Math.Abs(target) * 0.002) return target;
+            return cur + (target - cur) * f;
+        }
+
+        /// <summary>Gösterilen değerleri hedefe yumuşakça yaklaştırır. Değişiklik olduysa true.</summary>
+        bool AnimateValues()
+        {
+            double tv, td, tu;
+            lock (_lock) { tv = _sVol; td = _sDown; tu = _sUp; }
+            long now = Clock.ElapsedMilliseconds;
+            double dt = _animStamp == 0 ? 33 : Math.Min(250, now - _animStamp);
+            _animStamp = now;
+
+            if (!_s.SmoothAnimation) return false;   // kapalıyken DrawAll doğrudan kopyalar
+
+            double f = 1 - Math.Exp(-dt / 140.0);
+            double nv = (tv < 0 || _vol < 0) ? tv : Ease(_vol, tv, f);   // cihaz yok / sessiz geçişleri anında
+            double nd = Ease(_dl, td, f), nu = Ease(_ul, tu, f);
+            bool changed = nv != _vol || nd != _dl || nu != _ul;
+            _vol = nv; _dl = nd; _ul = nu;
+            return changed;
+        }
+
         void Tick()
         {
             try
@@ -354,11 +609,14 @@ namespace TaskbarMeterBand
                 ApplyTransparency();
 
                 if (_sampleDirty) { _sampleDirty = false; dirty = true; }
+                if (AnimateValues()) dirty = true;
+                if (_pending && Clock.ElapsedMilliseconds >= _pendingAt) { _pending = false; Perform(_pendingAct, _pendingKind); }
+                if (_toast != null && Clock.ElapsedMilliseconds > _toastUntil) { _toast = null; dirty = true; }
 
                 double w = _s.ContentWidth();
                 if (Math.Abs(w - _lastWidth) > 0.5) { _lastWidth = w; WidthChanged?.Invoke(w); dirty = true; }
 
-                if (ClientSize != _lastSize)
+                if (!_frameMode && ClientSize != _lastSize)
                 {
                     _lastSize = ClientSize;
                     Log.Write("Bant boyutu: " + ClientSize.Width + "x" + ClientSize.Height + " px, dpi=" + _lastDpi);
@@ -366,7 +624,7 @@ namespace TaskbarMeterBand
                 }
 
                 uint dpi = 0;
-                try { dpi = GetDpiForWindow(Handle); } catch { }
+                if (!_frameMode) { try { dpi = GetDpiForWindow(Handle); } catch { } }
                 if (dpi != 0 && dpi != _lastDpi)
                 {
                     _lastDpi = dpi;
@@ -377,6 +635,12 @@ namespace TaskbarMeterBand
                 }
 
                 if (++_ticks % 8 == 0) { dirty = true; LogPosition(); }
+
+                if (_frameMode)
+                {
+                    if (dirty) { var fd = FrameDirty; if (fd != null) fd(); }
+                    return;
+                }
 
                 if (_alpha)
                 {
@@ -416,6 +680,14 @@ namespace TaskbarMeterBand
         /// Tıklanan noktadaki göstergeyi bulur. Çubuk ve yazı hücrenin dışına taşabildiği için
         /// hücre + çubuk + yazı alanının birleşimine bakılır; hiçbirine denk gelmezse en yakın gösterge seçilir.
         /// </summary>
+        /// <summary>Ses yazısı: cihaz yoksa "--", sessizse "M", aksi halde yüzde.</summary>
+        static string VolText(SlotSettings slot, double raw, double value, int dec)
+        {
+            if (raw == AudioMonitor.VolMissing) return "--";
+            if (raw == AudioMonitor.VolMuted) return string.IsNullOrEmpty(slot.MutedText) ? "\u2298" : slot.MutedText;
+            return value.ToString("F" + dec, CultureInfo.InvariantCulture);
+        }
+
         double _rbRatio;   // Rainbow için o anki ses oranı (0..1)
 
         MeterKind? SlotAt(int px)
@@ -448,7 +720,7 @@ namespace TaskbarMeterBand
                         double value = slot.Kind == MeterKind.Ses ? Math.Max(0, vol)
                             : NetMonitor.Convert(slot.Kind == MeterKind.Indirme ? dl : ul, slot.Unit);
                         int dec = slot.Kind == MeterKind.Ses ? 0 : Math.Max(0, Math.Min(3, slot.Decimals));
-                        string text = value.ToString("F" + dec, CultureInfo.InvariantCulture);
+                        string text = slot.Kind == MeterKind.Ses ? VolText(slot, vol, value, dec) : value.ToString("F" + dec, CultureInfo.InvariantCulture);
                         float em = (float)slot.FontSize * k;
                         var style = slot.Bold ? FontStyle.Bold : FontStyle.Regular;
                         var fam = GetFamily(slot.FontName, ref style);
@@ -470,7 +742,8 @@ namespace TaskbarMeterBand
 
         void DrawAll(Graphics g, int w, int h, bool ct)
         {
-            lock (_lock) { _vol = _sVol; _dl = _sDown; _ul = _sUp; _pk = _sPeak; }
+            lock (_lock) { _pk = _sPeak; }
+            if (!_s.SmoothAnimation) { lock (_lock) { _vol = _sVol; _dl = _sDown; _ul = _sUp; } }
 
             g.SmoothingMode = SmoothingMode.AntiAlias;
             g.TextRenderingHint = ct ? TextRenderingHint.ClearTypeGridFit : TextRenderingHint.AntiAliasGridFit;
@@ -487,6 +760,29 @@ namespace TaskbarMeterBand
                 DrawSlot(g, slot, k, x0, centerY, ct);
                 x0 += (float)slot.CellWidth * k;
             }
+
+            string toast = _toast;
+            if (toast != null && Clock.ElapsedMilliseconds <= _toastUntil) DrawToast(g, toast, w, h, k);
+        }
+
+        /// <summary>Geçici bildirim (ör. seçilen ağ bağdaştırıcısı): bandın üstüne kısa süre yazılır.</summary>
+        void DrawToast(Graphics g, string text, int w, int h, float k)
+        {
+            try
+            {
+                var slot = _s.OrderedSlots().FirstOrDefault();
+                var style = FontStyle.Bold;
+                var fam = GetFamily(slot != null ? slot.FontName : "Segoe UI", ref style);
+                float em = (float)(slot != null ? slot.FontSize : 12) * k;
+                var font = GetFont(fam, em, style);
+                var rect = new RectangleF(1, 1, w - 2, h - 2);
+                using (var br = new SolidBrush(Color.FromArgb(235, 24, 24, 24))) g.FillRectangle(br, rect);
+                using (var pen = new Pen(Color.FromArgb(200, 120, 120, 120), 1f)) g.DrawRectangle(pen, 1, 1, w - 3, h - 3);
+                using (var sf = new StringFormat { Alignment = StringAlignment.Center, LineAlignment = StringAlignment.Center, Trimming = StringTrimming.EllipsisCharacter, FormatFlags = StringFormatFlags.NoWrap })
+                using (var tb = new SolidBrush(Color.White))
+                    g.DrawString(text, font, tb, new RectangleF(4 * k, 0, w - 8 * k, h), sf);
+            }
+            catch { }
         }
 
         void DrawSlot(Graphics g, SlotSettings slot, float k, float x0, float centerY, bool ct)
@@ -515,7 +811,11 @@ namespace TaskbarMeterBand
             // ---- BAR ----
             float bl = (float)slot.BarLength * k;
             float bt = (float)slot.BarThickness * k;
-            if (slot.ShowBar && ratio > 0 && bl > 0 && bt > 0)
+            if (slot.Kind != MeterKind.Ses)
+            {
+                if (slot.ShowBar) DrawNetBar(g, slot, k, x0, centerY, ratio);
+            }
+            else if (slot.ShowBar && ratio > 0 && bl > 0 && bt > 0)
             {
                 float w = Math.Max(bl * (float)ratio, 1f);
                 // Ses göstergesi her zaman eski gibi sağ uca yaslı; hız göstergelerinde yön ayarı geçerli
@@ -528,12 +828,42 @@ namespace TaskbarMeterBand
             }
 
             // ---- YAZI ----
-            string text = value.ToString("F" + decimals, CultureInfo.InvariantCulture);
+            string text = slot.Kind == MeterKind.Ses ? VolText(slot, _vol, value, decimals) : value.ToString("F" + decimals, CultureInfo.InvariantCulture);
             float em = (float)slot.FontSize * k;
             var style = slot.Bold ? FontStyle.Bold : FontStyle.Regular;
 
-            var fam = GetFamily(slot.FontName, ref style);
-            var mainFont = GetFont(fam, em, style);
+            bool muted = slot.Kind == MeterKind.Ses && _vol == AudioMonitor.VolMuted;
+
+            // Sessizde kullanıcı resmi: karakter yerine resim çizilir
+            if (muted && !string.IsNullOrWhiteSpace(slot.MutedImagePath))
+            {
+                int iw = (int)Math.Round(slot.MutedImageW * k), ih = (int)Math.Round(slot.MutedImageH * k);
+                var img = BarImages.Get(slot.MutedImagePath, iw, ih);
+                if (img != null)
+                {
+                    float ix = x0 + (float)slot.TextX * k;
+                    float cw = (float)slot.CellWidth * k;
+                    if (slot.TextAlign == TextAlignment.Ortala) ix += (cw - iw) / 2f;
+                    else if (slot.TextAlign == TextAlignment.Saga) ix += cw - iw;
+                    ix += (float)slot.MutedX * k;
+                    float iy = centerY - ih / 2f + (float)slot.MutedY * k;
+                    g.DrawImageUnscaled(img, (int)Math.Round(ix), (int)Math.Round(iy));
+                    return;
+                }
+            }
+
+            var slotStyle = style;
+            var slotFam = GetFamily(slot.FontName, ref slotStyle);
+            var fam = slotFam;
+            float emMain = em;
+            if (muted)
+            {
+                style = slotStyle;
+                fam = GetFamily(string.IsNullOrWhiteSpace(slot.MutedFontName) ? "Segoe UI Symbol" : slot.MutedFontName, ref style);
+                emMain = em * (float)Math.Max(10, Math.Min(400, slot.MutedSizePct)) / 100f;
+            }
+            else style = slotStyle;
+            var mainFont = GetFont(fam, emMain, style);
 
             float mainW = MeasureW(g, mainFont, text);
             float em2 = em * 0.55f;
@@ -552,12 +882,232 @@ namespace TaskbarMeterBand
             else if (slot.TextAlign == TextAlignment.Saga) tx += cellW - totalW;
 
             float baseline = centerY + (float)slot.TextY;
+            if (muted)
+            {
+                // Sembolün görünen dikey ortasını rakamların (ör. "0") dikey ortasına oturt, sonra kullanıcı kaydırması
+                try
+                {
+                    using (var pr = new GraphicsPath())
+                    using (var ps = new GraphicsPath())
+                    {
+                        pr.AddString("0", slotFam, (int)slotStyle, em, PointF.Empty, StringFormat.GenericTypographic);
+                        ps.AddString(text, fam, (int)style, emMain, PointF.Empty, StringFormat.GenericTypographic);
+                        if (pr.PointCount > 0 && ps.PointCount > 0)
+                        {
+                            var rb = pr.GetBounds(); var sb = ps.GetBounds();
+                            baseline += (rb.Top + rb.Height / 2f) - (sb.Top + sb.Height / 2f);
+                        }
+                    }
+                }
+                catch { }
+                baseline += (float)slot.MutedY * k;
+                tx += (float)slot.MutedX * k;
+            }
 
             DrawText(g, fam, mainFont, text, tx, baseline, slot, k, ct);
             if (unit != null)
             {
                 float dy = Ascent(fam, style, em) - Ascent(fam, style, em2);
                 DrawText(g, fam, unitFont, unit, tx + mainW + 3 * k, baseline + dy, slot, k, ct);
+            }
+        }
+
+        // ---------- internet hızı bar stilleri ----------
+
+        readonly List<double> _histDl = new List<double>(), _histUl = new List<double>();   // ham hız (bayt/sn), _lock altında
+        const int HistMax = 1200;
+
+        static void PushHist(List<double> l, double v)
+        {
+            l.Add(v);
+            if (l.Count > HistMax) l.RemoveRange(0, l.Count - HistMax);
+        }
+
+        double[] HistSnapshot(MeterKind kind, int want)
+        {
+            lock (_lock)
+            {
+                var l = kind == MeterKind.Indirme ? _histDl : _histUl;
+                int n = Math.Min(l.Count, Math.Max(2, want));
+                var a = new double[n];
+                if (n > 0) l.CopyTo(l.Count - n, a, 0, n);
+                return a;
+            }
+        }
+
+        static double HistRatio(SlotSettings slot, double raw)
+        {
+            double lim = Math.Max(slot.Limit, 0.0001);
+            return Math.Max(0, Math.Min(1, NetMonitor.Convert(raw, slot.Unit) / lim));
+        }
+
+        /// <summary>Dolgu fırçası: bar resmi varsa alana ölçeklenmiş resim (kırpma), yoksa bar rengi.</summary>
+        static Brush FillBrush(SlotSettings slot, RectangleF area, out bool image)
+        {
+            image = false;
+            var bmp = BarImages.Get(slot.BarImagePath, (int)Math.Ceiling(area.Width), (int)Math.Ceiling(area.Height));
+            if (bmp != null)
+            {
+                var tb = new TextureBrush(bmp, WrapMode.TileFlipXY);
+                tb.TranslateTransform(area.X, area.Y);
+                image = true;
+                return tb;
+            }
+            return new SolidBrush(slot.BarColor);
+        }
+
+        void DrawNetBar(Graphics g, SlotSettings slot, float k, float x0, float centerY, double ratio)
+        {
+            float bt = Math.Max(0.5f, (float)slot.BarThickness * k);
+            float bl = (float)slot.BarLength * k;
+            if (bl <= 0) return;
+            bool ltr = slot.BarFill == BarFillDir.SoldanSaga;
+            float ax = x0 + (float)slot.BarX * k;
+            float cy = centerY + (float)slot.BarY + bt / 2f;          // eski bar: üst kenar = centerY + BarY
+            float hh = Math.Max(2f, (float)slot.BarHeight * k);
+            int want = (int)Math.Max(2, Math.Min(HistMax, Math.Round(Math.Max(1, slot.HistorySeconds) * 1000.0 / Math.Max(200, _s.RefreshMs))));
+            bool track = !slot.TrackTransparent;
+            float rad = (float)Math.Max(0, Math.Min(100, slot.BarRadius)) / 100f;
+
+            switch (slot.BarStyle)
+            {
+                case BarStyleKind.CizgiGecmisi:
+                case BarStyleKind.AlanGecmisi:
+                {
+                    var a = new RectangleF(ax, cy - hh / 2f, bl, hh);
+                    if (track) using (var tb = new SolidBrush(slot.TrackColor)) g.FillRectangle(tb, a);
+                    var h = HistSnapshot(slot.Kind, want);
+                    int n = h.Length;
+                    if (n < 2) return;
+                    var pts = new PointF[n];
+                    for (int i = 0; i < n; i++)
+                    {
+                        float t = (i + (want - n)) / (float)(want - 1);
+                        float x = ltr ? a.Right - t * a.Width : a.X + t * a.Width;
+                        pts[i] = new PointF(x, a.Bottom - (float)HistRatio(slot, h[i]) * a.Height);
+                    }
+                    bool image;
+                    using (var br = FillBrush(slot, a, out image))
+                    {
+                        float lw = Math.Max(1f, Math.Min(bt, a.Height / 3f));
+                        if (slot.BarStyle == BarStyleKind.AlanGecmisi)
+                        {
+                            var poly = new PointF[n + 2];
+                            Array.Copy(pts, poly, n);
+                            poly[n] = new PointF(pts[n - 1].X, a.Bottom);
+                            poly[n + 1] = new PointF(pts[0].X, a.Bottom);
+                            if (image) g.FillPolygon(br, poly);
+                            else
+                            {
+                                var c = slot.BarColor;
+                                using (var fb = new SolidBrush(Color.FromArgb(150, c.R, c.G, c.B))) g.FillPolygon(fb, poly);
+                                using (var pen = new Pen(c, Math.Max(1f, 1.5f * k)) { LineJoin = LineJoin.Round }) g.DrawLines(pen, pts);
+                            }
+                        }
+                        else using (var pen = new Pen(br, lw) { LineJoin = LineJoin.Round, StartCap = LineCap.Round, EndCap = LineCap.Round })
+                            g.DrawLines(pen, pts);
+                    }
+                    break;
+                }
+
+                case BarStyleKind.SutunGecmisi:
+                {
+                    var a = new RectangleF(ax, cy - hh / 2f, bl, hh);
+                    if (track) using (var tb = new SolidBrush(slot.TrackColor)) g.FillRectangle(tb, a);
+                    int cn = Math.Min(want, 48);
+                    var h = HistSnapshot(slot.Kind, cn);
+                    int m = h.Length;
+                    if (m < 1) return;
+                    float sw = a.Width / cn;
+                    float gap = Math.Min(sw * 0.3f, 1.5f * k);
+                    float cw = Math.Max(1f, sw - gap);
+                    bool image;
+                    using (var br = FillBrush(slot, a, out image))
+                        for (int i = 0; i < m; i++)
+                        {
+                            double r = HistRatio(slot, h[i]);
+                            if (r < 0.005) continue;
+                            int pos = i + (cn - m);
+                            float x = ltr ? a.Right - (pos + 1) * sw : a.X + pos * sw;
+                            float ch = Math.Max(1f, (float)r * a.Height);
+                            using (var path = RoundRect(new RectangleF(x, a.Bottom - ch, cw, ch), cw / 2f * rad))
+                                g.FillPath(br, path);
+                        }
+                    break;
+                }
+
+                case BarStyleKind.Halka:
+                {
+                    float d = hh;
+                    float pw = Math.Max(1f, Math.Min(bt, d / 2.2f));
+                    var sq = new RectangleF(ax, cy - d / 2f, d, d);
+                    var arc = RectangleF.Inflate(sq, -pw / 2f, -pw / 2f);
+                    if (arc.Width < 1f || arc.Height < 1f) return;
+                    // 270 derecelik açık halka: sol alttan (135°) başlar, alt ortası açıktır (hız göstergesi gibi)
+                    const float gaugeSweep = 270f;
+                    float startA = ltr ? 135f : 45f;
+                    float dirSign = ltr ? 1f : -1f;
+                    using (var tp = new Pen(slot.TrackColor, pw) { StartCap = LineCap.Round, EndCap = LineCap.Round })
+                        if (track) g.DrawArc(tp, arc, startA, gaugeSweep * dirSign);
+                    if (ratio <= 0) return;
+                    float sweep = (float)Math.Max(1.0, gaugeSweep * ratio) * dirSign;
+                    bool image;
+                    using (var br = FillBrush(slot, sq, out image))
+                    using (var pen = new Pen(br, pw) { StartCap = LineCap.Round, EndCap = LineCap.Round })
+                        g.DrawArc(pen, arc, startA, sweep);
+                    break;
+                }
+
+                case BarStyleKind.YarimDaire:
+                {
+                    float d = hh * 2f;
+                    float pw = Math.Max(1f, Math.Min(bt, hh / 1.2f));
+                    var sq = new RectangleF(ax, cy - hh / 2f, d, d);
+                    var arc = RectangleF.Inflate(sq, -pw / 2f, -pw / 2f);
+                    if (arc.Width < 1f || arc.Height < 1f) return;
+                    if (track) using (var tp = new Pen(slot.TrackColor, pw) { StartCap = LineCap.Round, EndCap = LineCap.Round }) g.DrawArc(tp, arc, 180f, 180f);
+                    double rr = Math.Max(0, Math.Min(1, ratio));
+                    if (rr > 0)
+                    {
+                        float sweep = (float)Math.Max(1.0, 180.0 * rr);
+                        bool image;
+                        var area = new RectangleF(sq.X, sq.Y, sq.Width, hh + pw / 2f + 1f);
+                        using (var br = FillBrush(slot, area, out image))
+                        using (var pen = new Pen(br, pw) { StartCap = LineCap.Round, EndCap = LineCap.Round })
+                        {
+                            if (ltr) g.DrawArc(pen, arc, 180f, sweep);
+                            else g.DrawArc(pen, arc, 360f, -sweep);
+                        }
+                    }
+                    if (slot.ShowNeedle)
+                    {
+                        // İbre: merkezden yayın iç kenarına; soldan sağa dolumda sol uç 0, sağ uç 1
+                        double ang = Math.PI + Math.PI * (ltr ? rr : 1 - rr);
+                        float cx = sq.X + d / 2f, cyN = sq.Y + d / 2f;
+                        float len = Math.Max(2f, d / 2f - pw - 1f);
+                        using (var np = new Pen(slot.TextColor, Math.Max(1f, 1.4f * k)) { StartCap = LineCap.Round, EndCap = LineCap.Round })
+                            g.DrawLine(np, cx, cyN, cx + (float)Math.Cos(ang) * len, cyN + (float)Math.Sin(ang) * len);
+                    }
+                    break;
+                }
+
+                default:   // Düz bar
+                {
+                    if (bt <= 0) return;
+                    var area = new RectangleF(ax, cy - bt / 2f, bl, bt);
+                    float radius = bt / 2f * rad;
+                    if (track)
+                        using (var tp = RoundRect(area, radius))
+                        using (var tb = new SolidBrush(slot.TrackColor)) g.FillPath(tb, tp);
+                    if (ratio <= 0) return;
+                    float w = Math.Max(bl * (float)ratio, 1f);
+                    float x = ltr ? ax : ax + bl - w;
+                    bool image;
+                    using (var br = FillBrush(slot, area, out image))
+                    using (var path = RoundRect(new RectangleF(x, area.Y, w, bt), radius))
+                        g.FillPath(br, path);
+                    break;
+                }
             }
         }
 
@@ -576,7 +1126,9 @@ namespace TaskbarMeterBand
             // Glow ve border yoksa: doğrudan DrawString (GDI+ path cache'ini kirletmez)
             bool rb = slot.Kind == MeterKind.Ses && slot.RainbowEnabled;
             bool pkOn = slot.Kind == MeterKind.Ses && slot.PeakEnabled && slot.PeakGlowRadius > 0 && _pk > 0.02;
-            if (!slot.GlowEnabled && !slot.BorderEnabled && !rb && !pkOn)
+            bool muted = slot.Kind == MeterKind.Ses && _vol == AudioMonitor.VolMuted;
+            if (muted) { rb = false; pkOn = false; }
+            if (!muted && !slot.GlowEnabled && !slot.BorderEnabled && !rb && !pkOn)
             {
                 using (var br = new SolidBrush(TextColorOf(slot)))
                     g.DrawString(text, font, br, x, y, StringFormat.GenericTypographic);
@@ -596,13 +1148,20 @@ namespace TaskbarMeterBand
                 // 0) ses algılama glow'u: en dışta, parlaklığı çıkıştaki ses şiddetine bağlı
                 if (pkOn)
                     DrawGlow(g, path, slot, k, slot.PeakColor, slot.PeakGlowRadius, slot.PeakGlowStrength * _pk);
+                // 0b) sessizde: kırmızı (ayarlanabilir) glow ve çerçeve, border/glow ayarı kapalı olsa bile
+                if (muted)
+                {
+                    DrawGlow(g, path, slot, k, slot.MutedColor, Math.Max(slot.GlowEnabled ? slot.GlowRadius : 0, 5), Math.Max(slot.GlowEnabled ? slot.GlowStrength : 0, 85));
+                    using (var pen = new Pen(slot.MutedColor, (float)Math.Max(slot.BorderEnabled ? slot.BorderThickness : 0, 1.0) * 2 * k) { LineJoin = LineJoin.Round })
+                        g.DrawPath(pen, path);
+                }
                 // 1) sabit glow (ayarlardaki renk)
-                if (slot.GlowEnabled && slot.GlowRadius > 0)
+                else if (slot.GlowEnabled && slot.GlowRadius > 0)
                     DrawGlow(g, path, slot, k, slot.BorderColor, slot.GlowRadius, slot.GlowStrength);
                 // 2) Rainbow glow: kendi boyutu var, border'ın dış kenarından başlar, sabit glow'un üstüne biner
                 if (rb && slot.RainbowGlowRadius > 0)
                     DrawGlow(g, path, slot, k, slot.RainbowAt(_rbRatio), slot.RainbowGlowRadius, slot.RainbowGlowStrength);
-                if (slot.BorderEnabled && slot.BorderThickness > 0)
+                if (!muted && slot.BorderEnabled && slot.BorderThickness > 0)
                     using (var pen = new Pen(slot.BorderColor, (float)slot.BorderThickness * 2 * k) { LineJoin = LineJoin.Round })
                         g.DrawPath(pen, path);
 

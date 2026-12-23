@@ -26,6 +26,18 @@ namespace TaskbarMeterBand
     // Sıra önemli: BarFillConverter.Names ile aynı olmalı (0 = eski davranış: bar sağ uca yaslı, sola doğru dolar)
     public enum BarFillDir { SagdanSola, SoldanSaga }
 
+    // Sıra önemli: BarStyleConverter.Names ile aynı olmalı (0 = eski düz bar)
+    public enum MouseAction
+    {
+        Varsayilan, Yok, PlayPause, Play, Pause, Next, Prev, MuteToggle, MuteOn, MuteOff, SesPenceresi,
+        SonrakiBag, OncekiBag, AgMerkezi, Click, DoubleClick, MiddleClick, RightClick, Ayarlar,
+        SonrakiSesCihazi, OncekiSesCihazi, BandiGizle, Menu
+    }
+
+    public enum MouseTrigger { SolTek, SolCift, Orta, Sag, X1, X2 }
+
+    public enum BarStyleKind { Duz, CizgiGecmisi, AlanGecmisi, SutunGecmisi, Halka, YarimDaire }
+
     internal static class ColorUtil
     {
         public static Color Parse(string hex, Color fallback)
@@ -51,6 +63,8 @@ namespace TaskbarMeterBand
         public const string Net = "İnternet hızı";
         public const string Rainbow = "Rainbow";
         public const string Peak = "Ses algılama";
+        public const string Fare = "Fare eylemleri";
+        public const string Sessiz = "Sessiz durumu";
 
         public const string Kaynaklar = "\t\tKaynaklar";
         public const string Duzen = "\tDüzen";
@@ -126,6 +140,50 @@ namespace TaskbarMeterBand
     {
         public static readonly string[] Names = { "Sağdan sola (mevcut)", "Soldan sağa" };
         public BarFillConverter() : base(typeof(BarFillDir), Names) { }
+    }
+
+    public class MouseActionConverter : NamedEnumConverter
+    {
+        public static readonly string[] Names =
+        {
+            "Varsayılan (tuşa göre)", "Hiçbir şey yapma", "Oynat / duraklat", "Oynat", "Duraklat", "Sonraki parça", "Önceki parça",
+            "Sessize al / aç (değiştir)", "Sessize al (mute açık)", "Sesi aç (mute kapalı)", "Windows ses penceresi (Kayıttan yürütme)",
+            "Sonraki ağ bağdaştırıcısı", "Önceki ağ bağdaştırıcısı", "Windows Ağ ve Paylaşım Merkezi",
+            "Tıkla (sol tık gönder)", "Çift tıkla", "Orta tık gönder", "Sağ tık gönder", "Bu programın ayarları",
+            "Sonraki ses cihazı", "Önceki ses cihazı", "Bandı gizle", "Bant menüsünü aç"
+        };
+        public MouseActionConverter() : base(typeof(MouseAction), Names) { }
+    }
+
+    public class BarStyleConverter : NamedEnumConverter
+    {
+        public static readonly string[] Names = { "Düz bar (mevcut)", "Çizgi geçmişi", "Alan geçmişi", "Sütun geçmişi", "Halka", "Yarım daire" };
+        public BarStyleConverter() : base(typeof(BarStyleKind), Names) { }
+    }
+
+    /// <summary>Resim dosyası seçici (PNG/JPG/BMP...). Metin kutusunu boşaltmak resmi kaldırır.</summary>
+    public class ImageFileEditor : UITypeEditor
+    {
+        public override UITypeEditorEditStyle GetEditStyle(ITypeDescriptorContext context) => UITypeEditorEditStyle.Modal;
+
+        public override object EditValue(ITypeDescriptorContext context, IServiceProvider provider, object value)
+        {
+            using (var dlg = new OpenFileDialog
+            {
+                Title = "Bar resmi seç",
+                Filter = "Resimler (*.png;*.jpg;*.jpeg;*.bmp;*.gif)|*.png;*.jpg;*.jpeg;*.bmp;*.gif|Tüm dosyalar (*.*)|*.*",
+                CheckFileExists = true
+            })
+            {
+                var cur = value as string;
+                if (!string.IsNullOrEmpty(cur))
+                {
+                    try { dlg.InitialDirectory = Path.GetDirectoryName(cur); dlg.FileName = Path.GetFileName(cur); } catch { }
+                }
+                if (dlg.ShowDialog() == DialogResult.OK) return dlg.FileName;
+            }
+            return value;
+        }
     }
 
     public class TextAlignConverter : NamedEnumConverter
@@ -349,8 +407,38 @@ namespace TaskbarMeterBand
                 (int)Math.Round(a.B + (b.B - a.B) * u));
         }
 
-        [Category(Cat.Bar), DisplayName("Bar dolum yönü (yalnızca internet hızı göstergeleri)"), TypeConverter(typeof(BarFillConverter))]
+        [Category(Cat.Bar), DisplayName("Bar stili (yalnızca internet hızı göstergeleri)"), TypeConverter(typeof(BarStyleConverter))]
+        public BarStyleKind BarStyle { get; set; } = BarStyleKind.Duz;
+
+        [Category(Cat.Bar), DisplayName("Bar dolum / akış yönü (yalnızca internet hızı göstergeleri)"),
+         Description("Düz bar: dolum yönü. Geçmiş grafikleri: yeni değerin girdiği taraf (sağdan sola = yeni değer sağda). Halka / yarım daire: soldan sağa = saat yönü.")]
+        [TypeConverter(typeof(BarFillConverter))]
         public BarFillDir BarFill { get; set; } = BarFillDir.SagdanSola;
+
+        [Category(Cat.Bar), DisplayName("Grafik yüksekliği (geçmiş grafikleri, halka çapı, yarım daire yarıçapı)")]
+        public double BarHeight { get; set; } = 24;
+
+        [Category(Cat.Bar), DisplayName("Geçmiş süresi (saniye; geçmiş grafikleri)")]
+        public int HistorySeconds { get; set; } = 30;
+
+        [Category(Cat.Bar), DisplayName("İbre göster (yarım daire)")]
+        public bool ShowNeedle { get; set; } = true;
+
+        [Category(Cat.Bar), DisplayName("Boş iz saydam (barın boş kısmı çizilmez)")]
+        public bool TrackTransparent { get; set; } = true;
+
+        [Browsable(false)] public string TrackColorHex { get; set; } = "#2A2A2A";
+        [Category(Cat.Bar), DisplayName("Boş iz rengi"), IgnoreDataMember, Editor(typeof(FullColorEditor), typeof(UITypeEditor))]
+        public Color TrackColor
+        {
+            get { return ColorUtil.Parse(TrackColorHex, Color.FromArgb(42, 42, 42)); }
+            set { TrackColorHex = ColorUtil.ToHex(value); }
+        }
+
+        [Category(Cat.Bar), DisplayName("Bar resmi (PNG/JPG/BMP; boş = bar rengi)"),
+         Description("Seçilen resim bar alanına (uzunluk x yükseklik) ölçeklenir ve barın dolu kısmı bu resimden kırpılarak gösterilir. Büyük resimler küçültülür. Dosya okunamazsa bar rengi kullanılır.")]
+        [Editor(typeof(ImageFileEditor), typeof(UITypeEditor))]
+        public string BarImagePath { get; set; } = "";
 
         [Category(Cat.Bar), DisplayName("Bar uzunluğu")]
         public double BarLength { get; set; } = 100;
@@ -386,22 +474,89 @@ namespace TaskbarMeterBand
         public override string ToString() => Kind.ToString();
 
         // Eski ayar dosyalarında olmayan yeni üyeler için varsayılanlar
+        // ---- Fare eylemleri (her gösterge için ayrı) ----
+        [Category(Cat.Fare), DisplayName("Sol tuş (tek tık)"), TypeConverter(typeof(MouseActionConverter)),
+         Description("Çift tık da atanmışsa tek tık, \"Tek tık bekleme süresi\" kadar gecikmeyle çalışır.")]
+        public MouseAction ActLeft { get; set; } = MouseAction.Yok;
+
+        [Category(Cat.Fare), DisplayName("Sol tuş (çift tık)"), TypeConverter(typeof(MouseActionConverter)),
+         Description("Varsayılan: Ses göstergesinde sessize al/aç, diğerlerinde bu programın ayarları.")]
+        public MouseAction ActDouble { get; set; } = MouseAction.Varsayilan;
+
+        [Category(Cat.Fare), DisplayName("Orta tuş (tekerlek basma)"), TypeConverter(typeof(MouseActionConverter))]
+        public MouseAction ActMiddle { get; set; } = MouseAction.Yok;
+
+        [Category(Cat.Fare), DisplayName("Sağ tuş"), TypeConverter(typeof(MouseActionConverter)),
+         Description("Varsayılan: bant menüsünü (ayarlar, gizle, çıkış...) açar.")]
+        public MouseAction ActRight { get; set; } = MouseAction.Varsayilan;
+
+        [Category(Cat.Fare), DisplayName("Yan tuş 1 (X1, genellikle geri)"), TypeConverter(typeof(MouseActionConverter))]
+        public MouseAction ActX1 { get; set; } = MouseAction.Yok;
+
+        [Category(Cat.Fare), DisplayName("Yan tuş 2 (X2, genellikle ileri)"), TypeConverter(typeof(MouseActionConverter))]
+        public MouseAction ActX2 { get; set; } = MouseAction.Yok;
+
+        [Browsable(false)] public string MutedColorHex { get; set; } = "#EF4444";
+        [Category(Cat.Sessiz), DisplayName("Sessizdeyken çerçeve / parlama rengi"), IgnoreDataMember, Editor(typeof(FullColorEditor), typeof(UITypeEditor)),
+         Description("Ses kapalıyken yazının çerçevesi ve parlaması bu renkte çizilir (border/glow ayarı kapalı olsa bile).")]
+        public Color MutedColor
+        {
+            get { return ColorUtil.Parse(MutedColorHex, Color.FromArgb(239, 68, 68)); }
+            set { MutedColorHex = ColorUtil.ToHex(value); }
+        }
+
+        [Category(Cat.Sessiz), DisplayName("Sessiz sembolü (karakter)"), Description("Ses kapalıyken rakamların yerine gösterilen yazı. Boşsa ⊘.")]
+        public string MutedText { get; set; } = "\u2298";
+
+        [Category(Cat.Sessiz), DisplayName("Sembol fontu"), TypeConverter(typeof(FontNameConverter))]
+        public string MutedFontName { get; set; } = "Segoe UI Symbol";
+
+        [Category(Cat.Sessiz), DisplayName("Sembol boyutu (yazı boyutunun yüzdesi)")]
+        public double MutedSizePct { get; set; } = 100;
+
+        [Category(Cat.Sessiz), DisplayName("Sembol / resim X konumu"), Description("Pozitif sağa, negatif sola kaydırır.")]
+        public double MutedX { get; set; } = 0;
+
+        [Category(Cat.Sessiz), DisplayName("Sembol / resim Y konumu"), Description("Varsayılan konum rakamların dikey ortasıdır. Pozitif aşağı, negatif yukarı kaydırır.")]
+        public double MutedY { get; set; } = 0;
+
+        [Category(Cat.Sessiz), DisplayName("Sessiz resmi (PNG/JPG/BMP; boş = karakter)"), Description("Seçilirse sessizdeyken karakter yerine bu resim gösterilir (aşağıdaki genişlik x yükseklikte). Çerçeve/parlama resme uygulanmaz.")]
+        [Editor(typeof(ImageFileEditor), typeof(UITypeEditor))]
+        public string MutedImagePath { get; set; } = "";
+
+        [Category(Cat.Sessiz), DisplayName("Resim genişliği (piksel)")]
+        public double MutedImageW { get; set; } = 24;
+
+        [Category(Cat.Sessiz), DisplayName("Resim yüksekliği (piksel)")]
+        public double MutedImageH { get; set; } = 24;
+
         [OnDeserializing]
         void OnDeserializing(StreamingContext context)
         {
+            MutedText = "\u2298"; MutedFontName = "Segoe UI Symbol"; MutedSizePct = 100; MutedX = 0; MutedY = 0;
+            MutedImagePath = ""; MutedImageW = 24; MutedImageH = 24;
+            ActLeft = MouseAction.Yok; ActDouble = MouseAction.Varsayilan; ActMiddle = MouseAction.Yok;
+            ActRight = MouseAction.Varsayilan; ActX1 = MouseAction.Yok; ActX2 = MouseAction.Yok;
+            MutedColorHex = "#EF4444";
             BarRadius = 100;
             TextAlign = TextAlignment.Sola;
             RainbowGlowRadius = 4; RainbowGlowStrength = 80;
             Rainbow1Pct = 40; Rainbow2Pct = 70; Rainbow3Pct = 100;
             PeakSensitivity = 50; PeakGlowRadius = 6; PeakGlowStrength = 80;
+            BarHeight = 24; HistorySeconds = 30; ShowNeedle = true; TrackTransparent = true; TrackColorHex = "#2A2A2A"; BarImagePath = "";
         }
 
         // ---- Duruma göre gizlenen ayarlar ----
 
         static readonly string[] NetProps = { nameof(Unit), nameof(ShowUnit), nameof(Decimals), nameof(Limit), nameof(ClampText) };
-        static readonly string[] BarProps = { nameof(BarColor), nameof(BarLength), nameof(BarThickness), nameof(BarRadius), nameof(BarX), nameof(BarY), nameof(BarFill) };
+        static readonly string[] BarProps = { nameof(BarColor), nameof(BarLength), nameof(BarThickness), nameof(BarRadius), nameof(BarX), nameof(BarY), nameof(BarFill),
+            nameof(BarStyle), nameof(BarHeight), nameof(HistorySeconds), nameof(TrackTransparent), nameof(TrackColor), nameof(BarImagePath), nameof(ShowNeedle) };
+        // Yeni bar ayarları yalnızca internet hızı göstergelerinde (Ses şimdilik eski bar)
+        static readonly string[] NetBarProps = { nameof(ShowNeedle), nameof(BarStyle), nameof(BarHeight), nameof(HistorySeconds), nameof(TrackTransparent), nameof(TrackColor), nameof(BarImagePath) };
         static readonly string[] RainbowProps = { nameof(Rainbow1), nameof(Rainbow2), nameof(Rainbow3), nameof(RainbowGlowRadius), nameof(RainbowGlowStrength), nameof(Rainbow1Pct), nameof(Rainbow2Pct), nameof(Rainbow3Pct) };
         static readonly string[] PeakProps = { nameof(PeakColor), nameof(PeakSensitivity), nameof(PeakGlowRadius), nameof(PeakGlowStrength) };
+        static readonly string[] MutedProps = { nameof(MutedColor), nameof(MutedText), nameof(MutedFontName), nameof(MutedSizePct), nameof(MutedX), nameof(MutedY),
+            nameof(MutedImagePath), nameof(MutedImageW), nameof(MutedImageH) };
         static readonly string[] GlowProps = { nameof(GlowRadius), nameof(GlowStrength) };
 
         bool IsHidden(string name)
@@ -409,8 +564,16 @@ namespace TaskbarMeterBand
             if (Kind == MeterKind.Ses && NetProps.Contains(name)) return true;
             if (!ShowBar && BarProps.Contains(name)) return true;
             if (Kind == MeterKind.Ses && name == nameof(BarFill)) return true;
+            if (Kind == MeterKind.Ses && NetBarProps.Contains(name)) return true;
+            if (name == nameof(BarHeight) && BarStyle == BarStyleKind.Duz) return true;
+            if (name == nameof(HistorySeconds) && BarStyle != BarStyleKind.CizgiGecmisi && BarStyle != BarStyleKind.AlanGecmisi && BarStyle != BarStyleKind.SutunGecmisi) return true;
+            if (name == nameof(TrackColor) && TrackTransparent) return true;
+            if (name == nameof(ShowNeedle) && BarStyle != BarStyleKind.YarimDaire) return true;
             if (Kind != MeterKind.Ses && (name == nameof(RainbowEnabled) || RainbowProps.Contains(name))) return true;
             if (!RainbowEnabled && RainbowProps.Contains(name)) return true;
+            if (Kind != MeterKind.Ses && MutedProps.Contains(name)) return true;
+            if (!string.IsNullOrWhiteSpace(MutedImagePath) && (name == nameof(MutedText) || name == nameof(MutedFontName) || name == nameof(MutedSizePct))) return true;
+            if (string.IsNullOrWhiteSpace(MutedImagePath) && (name == nameof(MutedImageW) || name == nameof(MutedImageH))) return true;
             if (Kind != MeterKind.Ses && (name == nameof(PeakEnabled) || PeakProps.Contains(name))) return true;
             if (!PeakEnabled && PeakProps.Contains(name)) return true;
             if (name == nameof(BorderThickness) && !BorderEnabled) return true;
@@ -454,7 +617,16 @@ namespace TaskbarMeterBand
         void OnDeserializing(StreamingContext context)
         {
             VolumeStep = 2;
+            SmoothAnimation = true;
+            ClickWaitMs = 350;
         }
+
+        // Ayar penceresinin son boyutu/konumu (W = 0: henüz kaydedilmedi)
+        [Browsable(false)] public int SettingsX { get; set; }
+        [Browsable(false)] public int SettingsY { get; set; }
+        [Browsable(false)] public int SettingsW { get; set; }
+        [Browsable(false)] public int SettingsH { get; set; }
+        [Browsable(false)] public bool SettingsMax { get; set; }
 
         [Category(Cat.Kaynaklar), DisplayName("Ses kaynağı (cihaz)"), TypeConverter(typeof(AudioDeviceConverter))]
         public string AudioDevice { get; set; } = "Varsayılan";
@@ -466,8 +638,20 @@ namespace TaskbarMeterBand
         [Category(Cat.Kaynaklar), DisplayName("Ağ bağdaştırıcısı"), TypeConverter(typeof(AdapterConverter))]
         public string Adapter { get; set; } = "Otomatik";
 
+        [Category(Cat.Kaynaklar), DisplayName("Yerel ağ (SMB) dosya trafiğini hızdan düş"),
+         Description("Açıkken ağdaki paylaşım klasörlerine kopyalanan/taşınan dosyaların (SMB) trafiği indirme/yükleme hızına katılmaz. Kapalıyken ağ kartının tüm trafiği sayılır. Yalnızca SMB düşülür; FTP gibi diğer yerel ağ trafiği hâlâ sayılır.")]
+        public bool ExcludeSmb { get; set; } = false;
+
         [Category(Cat.Kaynaklar), DisplayName("Ölçüm aralığı (ms)")]
         public int RefreshMs { get; set; } = 1000;
+
+        [Category(Cat.Duzen), DisplayName("Yumuşak geçiş animasyonu"),
+         Description("Açıkken sayılar ve barlar yeni değere sıçramadan akıcı biçimde yaklaşır.")]
+        public bool SmoothAnimation { get; set; } = true;
+
+        [Category(Cat.Duzen), DisplayName("Tek tık bekleme süresi (ms)"),
+         Description("Bir göstergede hem tek tık hem çift tık eylemi varsa, çift tık olup olmadığını anlamak için tek tık bu kadar bekletilir. 150-1000.")]
+        public int ClickWaitMs { get; set; } = 350;
 
         [Category(Cat.Duzen), DisplayName("Göstergeler arası boşluk (piksel)")]
         public double Spacing { get; set; } = 14;
@@ -544,33 +728,91 @@ namespace TaskbarMeterBand
             {
                 if (File.Exists(FilePath))
                 {
-                    using (var r = XmlReader.Create(FilePath))
-                    {
-                        var s = (AppSettings)new DataContractSerializer(typeof(AppSettings)).ReadObject(r);
-                        if (s != null && s.Version == CurrentVersion && s.Slots != null && s.Slots.Length == 3)
-                        {
-                            // Eski ayar dosyalarında sıra numarası yok (0): eski görünümü korumak için Ses=1, İndirme=2, Yükleme=3
-                            for (int i = 0; i < s.Slots.Length; i++)
-                                if (s.Slots[i].SortOrder == 0) s.Slots[i].SortOrder = i + 1;
-                            return s;
-                        }
-                    }
+                    var s = ReadFile(FilePath);
+                    if (s != null) return s;
+                    BackupInvalid();   // okunamadı / sürüm uyuşmadı: sessizce silme, yedeğini al
                 }
             }
-            catch (Exception ex) { Log.Write("Ayar okunamadı: " + ex.Message); }
+            catch (Exception ex) { Log.Write("Ayar okunamadı: " + ex.Message); BackupInvalid(); }
             return new AppSettings();
+        }
+
+        static void BackupInvalid()
+        {
+            try
+            {
+                string dst = Path.Combine(AppPaths.Dir, "settings.eski-" + DateTime.Now.ToString("yyyyMMdd-HHmmss") + ".xml");
+                File.Copy(FilePath, dst, true);
+                Log.Write("Okunamayan ayar dosyası yedeklendi: " + dst);
+            }
+            catch (Exception ex) { Log.Write("Ayar yedeği alınamadı: " + ex.Message); }
+        }
+
+        /// <summary>Ayar dosyasını okur; bozuksa veya sürümü uyuşmuyorsa null.</summary>
+        public static AppSettings ReadFile(string path)
+        {
+            using (var r = XmlReader.Create(path))
+            {
+                var s = (AppSettings)new DataContractSerializer(typeof(AppSettings)).ReadObject(r);
+                if (s == null || s.Version != CurrentVersion || s.Slots == null || s.Slots.Length != 3) return null;
+                // Eski ayar dosyalarında sıra numarası yok (0): eski görünümü korumak için Ses=1, İndirme=2, Yükleme=3
+                for (int i = 0; i < s.Slots.Length; i++)
+                    if (s.Slots[i] == null) return null;
+                    else if (s.Slots[i].SortOrder == 0) s.Slots[i].SortOrder = i + 1;
+                return s;
+            }
+        }
+
+        /// <summary>Ayarları verilen dosyaya yazar (önce geçici dosyaya, sonra yerine koyar).</summary>
+        public void WriteFile(string path)
+        {
+            Version = CurrentVersion;
+            Directory.CreateDirectory(Path.GetDirectoryName(path));
+            string tmp = path + ".tmp";
+            using (var w = XmlWriter.Create(tmp, new XmlWriterSettings { Indent = true }))
+                new DataContractSerializer(typeof(AppSettings)).WriteObject(w, this);
+            if (File.Exists(path)) File.Copy(path, path + ".bak", true);
+            File.Copy(tmp, path, true);
+            File.Delete(tmp);
         }
 
         public void Save()
         {
-            try
-            {
-                Version = CurrentVersion;
-                Directory.CreateDirectory(Path.GetDirectoryName(FilePath));
-                using (var w = XmlWriter.Create(FilePath, new XmlWriterSettings { Indent = true }))
-                    new DataContractSerializer(typeof(AppSettings)).WriteObject(w, this);
-            }
+            try { WriteFile(FilePath); }
             catch (Exception ex) { Log.Write("Ayar kaydedilemedi: " + ex.Message); }
         }
+
+        System.Threading.Timer _saveTimer;
+        readonly object _saveLock = new object();
+
+        /// <summary>Değişikliği kısa gecikmeyle (art arda değişiklikler birleşir) dosyaya yazar.</summary>
+        public void SaveSoon()
+        {
+            lock (_saveLock)
+            {
+                if (_saveTimer == null) _saveTimer = new System.Threading.Timer(_ => Save(), null, 800, System.Threading.Timeout.Infinite);
+                else _saveTimer.Change(800, System.Threading.Timeout.Infinite);
+            }
+        }
+
+        /// <summary>
+        /// Görünüm ayarlarını (göstergeler, renkler, yerleşim) başka bir ayardan alır.
+        /// Cihaz, bağdaştırıcı, ölçüm aralığı, SMB, ses kademesi ve bant gizli durumu bu makineye özel olduğu için korunur.
+        /// </summary>
+        public void ApplyLook(AppSettings src)
+        {
+            Slots = src.Slots;
+            SmoothAnimation = src.SmoothAnimation;
+            Spacing = src.Spacing;
+            RefHeight = src.RefHeight;
+            BandPosition = src.BandPosition;
+            BandWidth = src.BandWidth;
+            BandHeight = src.BandHeight;
+            TransparentBackground = src.TransparentBackground;
+            ClearType = src.ClearType;
+            BackgroundColorHex = src.BackgroundColorHex;
+        }
+
+        public static string PresetDir { get { return Path.Combine(AppPaths.Dir, "Presets"); } }
     }
 }

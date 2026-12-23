@@ -35,12 +35,20 @@ namespace TaskbarMeterBand
         readonly Win11Scanner _scanner = new Win11Scanner();   // Win11: UI Automation ölçümü (arka plan)
         bool _hidden11;
 
+        // Win11 XAML kancası (TaskbarMeterHook.dll): bant Explorer'ın içinde, yeri ayrılmış bir XAML Image'dır
+        HookBridge _bridge;
+        string _layoutKey;
+        int _fw, _fh;                // yayınlanan kare boyutu (piksel)
+        int _hookTick;
+        bool _attachRequested;
+        static string HookPath { get { return System.IO.Path.Combine(AppDomain.CurrentDomain.BaseDirectory, HookBridge.DllName); } }
+
         const string RunKey = @"Software\Microsoft\Windows\CurrentVersion\Run";
         const string RunName = "TaskbarMeter";
 
         public HostContext()
         {
-            Log.Write("Sürüm: v7 (Win10 + Win11; sıra numarası, bant konumu/yüksekliği, bar dolum yönü); işletim sistemi=" + (OsInfo.IsWindows11 ? "Windows 11" : "Windows 10") + "; v5 özellikleri (ses sessize alma + tepsi çift tık + icon1/icon2) korunuyor; klasör=" + AppDomain.CurrentDomain.BaseDirectory);
+            Log.Write("Sürüm: v11 (Win11 XAML kancası: Explorer içinde yeri ayrılmış bant; DLL yoksa eski gömme yolu); işletim sistemi=" + (OsInfo.IsWindows11 ? "Windows 11" : "Windows 10") + "; v5 özellikleri (ses sessize alma + tepsi çift tık + icon1/icon2) korunuyor; klasör=" + AppDomain.CurrentDomain.BaseDirectory);
             _miShow = new ToolStripMenuItem("Bandı göster");
             _miShow.Click += (s, e) => SetHidden(!_s.BandHidden);
 
@@ -50,12 +58,15 @@ namespace TaskbarMeterBand
             _miAuto = new ToolStripMenuItem("Windows ile başlat");
             _miAuto.Click += (s, e) => SetAutostart(!IsAutostart());
 
+            var miUninstall = new ToolStripMenuItem("Kaldır...");
+            miUninstall.Click += (s, e) => Uninstall();
+
             var miExit = new ToolStripMenuItem("Çıkış");
             miExit.Click += (s, e) => ExitApp();
 
             _menu.Items.AddRange(new ToolStripItem[]
             {
-                _miShow, miSettings, new ToolStripSeparator(), _miAuto, new ToolStripSeparator(), miExit
+                _miShow, miSettings, new ToolStripSeparator(), _miAuto, miUninstall, new ToolStripSeparator(), miExit
             });
             _menu.Opening += (s, e) =>
             {
@@ -94,7 +105,11 @@ namespace TaskbarMeterBand
             try
             {
                 // Windows 11: görev çubuğu XAML olduğu için ayrı yol (UI Automation). Win10 yolu aşağıda aynen durur.
-                if (OsInfo.IsWindows11) { TickWin11(); return; }
+                if (OsInfo.IsWindows11)
+                {
+                    if (_bridge != null || System.IO.File.Exists(HookPath)) TickHook(); else TickWin11();
+                    return;
+                }
 
                 if (_s.BandHidden)
                 {
@@ -129,7 +144,128 @@ namespace TaskbarMeterBand
             catch (Exception ex) { Log.Write("Tick hatası: " + ex); }
         }
 
-        // ---------- Windows 11 ----------
+        // ---------- Windows 11: XAML kancası ----------
+
+        [DllImport("user32.dll")] static extern uint GetDpiForWindow(IntPtr hwnd);
+        [DllImport("user32.dll")] static extern bool SetForegroundWindow(IntPtr hwnd);
+
+        void TickHook()
+        {
+            if (_bridge == null)
+            {
+                _bridge = new HookBridge();
+                _bridge.Wheel += d => { if (_meter != null) _meter.InjectWheel(d); };
+                _bridge.DoubleClick += x => { if (_meter != null) _meter.InjectButton(MouseTrigger.SolCift, x); };
+                _bridge.RightClick += x => { if (_meter != null) _meter.InjectButton(MouseTrigger.Sag, x); else ShowBandMenu(); };
+                _bridge.Button += (t, x) =>
+                {
+                    if (_meter == null) return;
+                    _meter.InjectButton(t == 4 ? MouseTrigger.SolTek : t == 5 ? MouseTrigger.Orta : t == 6 ? MouseTrigger.X1 : MouseTrigger.X2, x);
+                };
+                _attachRequested = false;
+            }
+            if (!_bridge.Ok) { Status("Hook köprüsü kurulamadı"); return; }
+
+            if (_s.BandHidden)
+            {
+                _bridge.SetVisible(false);
+                if (_meter != null) { try { _meter.Dispose(); } catch { } _meter = null; _layoutKey = null; }
+                return;
+            }
+
+            IntPtr tray = Native.FindWindow("Shell_TrayWnd", null);
+            if (tray == IntPtr.Zero)
+            {
+                _bridge.SetVisible(false);
+                Status("Görev çubuğu bulunamadı, bekleniyor");
+                return;
+            }
+            if (tray != _tray11) { _tray11 = tray; _attachRequested = false; _layoutKey = null; }
+
+            // Kanca Explorer'da yüklü mü? (ilk turda ve sonra ~2 sn'de bir kontrol edilir)
+            if (!_attachRequested || ++_hookTick % 4 == 0)
+            {
+                if (_bridge.EnsureInjected(HookPath) && !_attachRequested) { _bridge.RequestAttach(); _attachRequested = true; }
+            }
+
+            uint dpi = 0;
+            try { dpi = GetDpiForWindow(tray); } catch { }
+            float scale = dpi > 0 ? dpi / 96f : 1f;
+
+            if (_meter == null || _meter.IsDisposed)
+            {
+                _meter = new MeterControl(_s);
+                _meter.EnterFrameMode(scale);
+                _meter.SettingsRequested += OpenSettings;
+                _meter.MenuRequested += ShowBandMenu;
+                _meter.HideRequested += () => SetHidden(true);
+                _meter.FrameDirty += PublishFrame;
+                _meter.WidthChanged += w => _layoutKey = null;     // genişlik değişti: bir sonraki turda yeniden düzenle
+                IntPtr h = _meter.Handle;                          // SlotAt için pencere tutamacı
+                _layoutKey = null;
+                Log.Write("Bant (kare kipi) oluşturuldu, ölçek=" + scale);
+            }
+            else _meter.SetFrameScale(scale);
+
+            Native.RECT rc;
+            if (!Native.GetClientRect(tray, out rc)) return;
+            int rh = rc.Bottom;
+            if (rh <= 0) return;
+
+            // Boyutlar gerçek piksel: 0 = otomatik (yükseklik: görev çubuğu, genişlik: göstergelerin toplamı)
+            int bh = _s.BandHeight > 0 ? (int)Math.Round(_s.BandHeight) : rh;
+            bh = Math.Max(8, Math.Min(Math.Min(rh, HookBridge.MaxH), bh));
+            int desired = _s.BandWidth > 0 ? (int)Math.Ceiling(_s.BandWidth) : _meter.DesiredWidth();
+            int w = Math.Max(20, Math.Min(HookBridge.MaxW, desired));
+            bool left = _s.BandPosition == BandSide.Sol;
+
+            string key = w + "x" + bh + "@" + scale + (left ? "L" : "R");
+            if (key != _layoutKey)
+            {
+                _layoutKey = key;
+                _fw = w; _fh = bh;
+                _bridge.SetLayout(w / scale, bh / scale, !left, true);
+                PublishFrame();
+                Log.Write("Win11 kanca düzeni: " + w + "x" + bh + " px, ölçek=" + scale + ", konum=" + (left ? "sol" : "sağ") +
+                          ", kanca durumu=" + _bridge.HookState + "/" + _bridge.HookError);
+            }
+            else
+            {
+                string st = "Kanca durumu: " + _bridge.HookState + " (hata " + _bridge.HookError + ")";
+                Status(st);
+            }
+        }
+
+        void PublishFrame()
+        {
+            try
+            {
+                if (_bridge == null || _meter == null || _fw <= 0 || _fh <= 0) return;
+                int w = _fw, h = _fh;
+                _bridge.PublishFrame(w, h, p => _meter.RenderFrame(w, h, p));
+            }
+            catch (Exception ex) { Log.Write("Kare yayınlanamadı: " + ex.Message); }
+        }
+
+        void ShowBandMenu()
+        {
+            try
+            {
+                SetForegroundWindow(_sink.Handle);   // menü dışına tıklayınca kapanabilsin
+                // Görev çubuğu ekranın altındayken menü, altta başka monitör varsa ona taşmasın: imleç ekranın içinde,
+                // alt yarıdaysa yukarı doğru açılır; menü her zaman imlecin bulunduğu monitörün içinde kalır.
+                var pt = Cursor.Position;
+                var scr = Screen.FromPoint(pt).Bounds;
+                var size = _menu.GetPreferredSize(Size.Empty);
+                int x = Math.Min(pt.X, scr.Right - size.Width);
+                int y = pt.Y > scr.Top + scr.Height / 2 ? pt.Y - size.Height : pt.Y;
+                x = Math.Max(scr.Left, x); y = Math.Max(scr.Top, Math.Min(y, scr.Bottom - size.Height));
+                _menu.Show(new Point(x, y));
+            }
+            catch (Exception ex) { Log.Write("Bant menüsü açılamadı: " + ex.Message); }
+        }
+
+        // ---------- Windows 11 (eski gömme yolu: kanca DLL'i yoksa) ----------
 
         void TickWin11()
         {
@@ -291,6 +427,8 @@ namespace TaskbarMeterBand
             var m = new MeterControl(_s);
             m.ContextMenuStrip = _menu;
             m.SettingsRequested += OpenSettings;
+            m.MenuRequested += ShowBandMenu;
+            m.HideRequested += () => SetHidden(true);
             m.WidthChanged += w => Layout();
             IntPtr h = m.Handle;   // pencereyi şimdi oluştur
             Log.Write("Bant oluşturuldu");
@@ -426,6 +564,12 @@ namespace TaskbarMeterBand
 
         void DropMeter(bool restore)
         {
+            if (_bridge != null)
+            {
+                // Kanca kipi: Explorer yeniden başladıysa (restore=false) her şey yeniden kurulacak
+                if (restore) _bridge.SetVisible(false);
+                _tray11 = IntPtr.Zero; _attachRequested = false; _layoutKey = null;
+            }
             if (restore) RestoreMin();
             if (_meter != null)
             {
@@ -451,7 +595,9 @@ namespace TaskbarMeterBand
             try
             {
                 if (_form != null && !_form.IsDisposed) { _form.Activate(); return; }
-                _form = new SettingsForm(_s, () => { if (_meter != null) _meter.Invalidate(); });
+                _form = new SettingsForm(_s,
+                    () => { if (_meter != null) { _meter.Invalidate(); if (_bridge != null) PublishFrame(); } },
+                    sc => _meter != null ? _meter.RenderPreview(sc) : null);
                 _form.Show();
             }
             catch (Exception ex) { Log.Write("Ayarlar açılamadı: " + ex); }
@@ -487,13 +633,41 @@ namespace TaskbarMeterBand
             catch (Exception ex) { Log.Write("Otomatik başlatma ayarı değişmedi: " + ex.Message); }
         }
 
+        /// <summary>Kaldır: bandı söker, "Windows ile başlat" kaydını siler; istenirse ayar klasörünü de siler.</summary>
+        void Uninstall()
+        {
+            var r = MessageBox.Show(
+                "Taskbar Meter kaldırılsın mı?\n\n" +
+                "Evet: bant kaldırılır, \"Windows ile başlat\" kapatılır ve Setting klasörü (ayarlar, günlükler, kanca kopyaları) silinir. " +
+                "Kanca DLL'inin Explorer'dan tamamen çıkması için Windows Gezgini birkaç saniyeliğine yeniden başlatılır.\n\n" +
+                "Hayır: bant kaldırılır ve başlatma kaydı silinir, ayarlar korunur.\n\n" +
+                "Exe dosyasının kendisini siz silersiniz.",
+                "Kaldır", MessageBoxButtons.YesNoCancel, MessageBoxIcon.Question);
+            if (r == DialogResult.Cancel) return;
+
+            SetAutostart(false);
+            if (r == DialogResult.Yes)
+            {
+                try
+                {
+                    string cmd = "/c ping -n 3 127.0.0.1 >nul & taskkill /f /im explorer.exe >nul 2>&1 & ping -n 3 127.0.0.1 >nul & rmdir /s /q \"" +
+                                 AppPaths.Dir + "\" & start \"\" explorer.exe";
+                    System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("cmd.exe", cmd) { CreateNoWindow = true, UseShellExecute = false });
+                }
+                catch (Exception ex) { Log.Write("Temizlik komutu başlatılamadı: " + ex.Message); }
+            }
+            ExitApp();
+        }
+
         void ExitApp()
         {
             try
             {
                 _timer.Stop();
                 _scanner.Stop();
+                if (_bridge != null) { _bridge.Shutdown(); }   // Explorer'daki bandı ve ayrılan alanı kaldır
                 DropMeter(true);
+                if (_bridge != null) { _bridge.Dispose(); _bridge = null; }
                 if (_form != null && !_form.IsDisposed) _form.Close();
                 _tray.Visible = false;
                 _tray.Dispose();

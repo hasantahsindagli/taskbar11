@@ -218,6 +218,9 @@ namespace TaskbarMeterBand
                 if (!string.IsNullOrEmpty(deviceName) && deviceName != DefaultName)
                     id = ResolveId(deviceName);
 
+                bool named = !string.IsNullOrEmpty(deviceName) && deviceName != DefaultName;
+                if (named && id == null) { ReleaseCached(); return; }   // seçili cihaz yok: varsayılanın sesini gösterme
+
                 if (id == null)
                 {
                     if (_en.GetDefaultAudioEndpoint(eRender, eMultimedia, out _dev) != 0 || _dev == null) { ReleaseCached(); return; }
@@ -265,6 +268,34 @@ namespace TaskbarMeterBand
             }
         }
 
+        /// <summary>Sessizi doğrudan açar/kapatır. Ölçüm iş parçacığından çağrılmalı.</summary>
+        public static void SetMute(string deviceName, bool mute)
+        {
+            try
+            {
+                if (_vol == null || deviceName != _curName) Resolve(deviceName);
+                if (_vol == null) return;
+                Guid ctx = Guid.Empty;
+                if (_vol.SetMute(mute, ref ctx) != 0) ReleaseCached();
+            }
+            catch (Exception ex)
+            {
+                Log.Write("Sessiz ayarlanamadı: " + ex.Message);
+                ReleaseCached();
+            }
+        }
+
+        /// <summary>Etkin ses çıkış cihazları arasında dir (+1 sonraki, -1 önceki) kadar ilerler; yeni adı döndürür. Ölçüm iş parçacığından çağrılmalı.</summary>
+        public static string CycleDevice(string current, int dir)
+        {
+            var names = ListDeviceNames();
+            if (names.Count < 2) return current;
+            int i = names.IndexOf(current);
+            if (i < 0) i = 0;
+            i = ((i + dir) % names.Count + names.Count) % names.Count;
+            return names[i];
+        }
+
         /// <summary>
         /// Ana ses seviyesini yüzde puanı kadar değiştirir (+ artırır, - azaltır; 0-100 arasında kalır).
         /// Artırırken sessizdeyse sessizi kapatır (Windows'un kendi davranışı gibi). Ölçüm iş parçacığından çağrılmalı.
@@ -308,7 +339,10 @@ namespace TaskbarMeterBand
             catch { return 0f; }
         }
 
-        /// <summary>Ses seviyesi 0-100. Sessizdeyse 0 döner.</summary>
+        public const double VolMissing = -1;   // cihaz yok / okunamadı
+        public const double VolMuted = -2;     // sessizde
+
+        /// <summary>Ses seviyesi 0-100; cihaz yoksa VolMissing (-1), sessizdeyse VolMuted (-2).</summary>
         public static double ReadVolume(string deviceName)
         {
             try
@@ -319,21 +353,21 @@ namespace TaskbarMeterBand
                     ? (changed || now - _resolvedAt > 1000)   // başarısızsa saniyede bir tekrar dene
                     : (changed || now - _resolvedAt > 3000);  // varsayılan cihaz değişmiş olabilir
                 if (needResolve) Resolve(deviceName);
-                if (_vol == null) return 0;
+                if (_vol == null) return VolMissing;
 
                 bool mute;
-                if (_vol.GetMute(out mute) != 0) { ReleaseCached(); return 0; }
-                if (mute) return 0;
+                if (_vol.GetMute(out mute) != 0) { ReleaseCached(); return VolMissing; }
+                if (mute) return VolMuted;
 
                 float level;
-                if (_vol.GetMasterVolumeLevelScalar(out level) != 0) { ReleaseCached(); return 0; }
+                if (_vol.GetMasterVolumeLevelScalar(out level) != 0) { ReleaseCached(); return VolMissing; }
                 return Math.Max(0, Math.Min(100, level * 100.0));
             }
             catch (Exception ex)
             {
                 Log.Write("Ses okunamadı: " + ex.Message);
                 ReleaseCached();
-                return 0;
+                return VolMissing;
             }
         }
     }
@@ -341,9 +375,6 @@ namespace TaskbarMeterBand
     public class NetMonitor
     {
         public const string AutoName = "Otomatik";
-
-        long _lastRx, _lastTx, _lastStamp;
-        string _lastAdapter;
 
         public double DownBytesPerSec { get; private set; }
         public double UpBytesPerSec { get; private set; }
@@ -383,9 +414,32 @@ namespace TaskbarMeterBand
             return list;
         }
 
-        public void Sample(string adapterName)
+        SmbCounters _smb;
+
+        // Her bağdaştırıcı ayrı izlenir: biri eklenip çıkınca (VPN) toplam sıçramaz.
+        struct Prev { public long Rx, Tx; }
+        readonly Dictionary<string, Prev> _prev = new Dictionary<string, Prev>();
+        long _lastStamp;
+        string _lastAdapter;
+
+        /// <summary>Uykudan dönüş vb. durumlarda ilk ölçümü atlatır.</summary>
+        public void Reset()
         {
-            long rx = 0, tx = 0;
+            _prev.Clear();
+            _lastStamp = 0;
+            DownBytesPerSec = 0; UpBytesPerSec = 0;
+        }
+
+        /// <param name="excludeSmb">true: SMB (ağ paylaşımı) dosya trafiği hızdan düşülür.</param>
+        public void Sample(string adapterName, bool excludeSmb = false)
+        {
+            long now = Stopwatch.GetTimestamp();
+            double dt = _lastStamp == 0 ? 0 : (now - _lastStamp) / (double)Stopwatch.Frequency;
+            if (adapterName != _lastAdapter) { _prev.Clear(); dt = 0; }
+            if (dt > 30) { _prev.Clear(); dt = 0; }   // uyku/donma sonrası: bu ölçüm geçersiz
+
+            long dRx = 0, dTx = 0;
+            var seen = new HashSet<string>();
             try
             {
                 bool auto = string.IsNullOrEmpty(adapterName) || adapterName == AutoName;
@@ -404,6 +458,12 @@ namespace TaskbarMeterBand
                 {
                     var withGw = picked.Where(HasGateway).ToList();
                     if (withGw.Count > 0) picked = withGw;
+
+                    // VPN + fiziksel kart birlikte kapıya sahipse trafik iki kez sayılır:
+                    // sanal (Ppp/Tunnel benzeri) olanlar varken yalnızca onları say.
+                    var virt = picked.Where(n => n.NetworkInterfaceType == NetworkInterfaceType.Ppp ||
+                                                                                                  IsVpnLike(n)).ToList();
+                    if (virt.Count > 0 && virt.Count < picked.Count) picked = virt;
                 }
 
                 foreach (var ni in picked)
@@ -411,26 +471,54 @@ namespace TaskbarMeterBand
                     try
                     {
                         var st = ni.GetIPStatistics();
-                        rx += st.BytesReceived;
-                        tx += st.BytesSent;
+                        long rx = st.BytesReceived, tx = st.BytesSent;
+                        string key = ni.Id;
+                        seen.Add(key);
+                        Prev p;
+                        if (dt > 0 && _prev.TryGetValue(key, out p))
+                        {
+                            // 32 bit sayaç taşması veya sıfırlanma: negatif farkı at
+                            if (rx >= p.Rx) dRx += rx - p.Rx;
+                            if (tx >= p.Tx) dTx += tx - p.Tx;
+                        }
+                        _prev[key] = new Prev { Rx = rx, Tx = tx };
                     }
                     catch { }
                 }
             }
             catch { }
 
-            long now = Stopwatch.GetTimestamp();
-            if (_lastStamp != 0 && adapterName == _lastAdapter)
+            // listeden düşen bağdaştırıcıları unut (geri gelirse ilk ölçümü atlanır)
+            if (_prev.Count != seen.Count)
+                foreach (var k in _prev.Keys.Where(k => !seen.Contains(k)).ToList()) _prev.Remove(k);
+
+            double smbRx = 0, smbTx = 0;
+            if (excludeSmb)
             {
-                double dt = (now - _lastStamp) / (double)Stopwatch.Frequency;
-                if (dt > 0)
-                {
-                    DownBytesPerSec = Math.Max(0, (rx - _lastRx) / dt);
-                    UpBytesPerSec = Math.Max(0, (tx - _lastTx) / dt);
-                }
+                if (_smb == null) _smb = new SmbCounters();
+                _smb.Read(out smbRx, out smbTx);
             }
-            _lastRx = rx; _lastTx = tx; _lastStamp = now; _lastAdapter = adapterName;
+            else if (_smb != null) { _smb.Dispose(); _smb = null; }   // yeniden açılırsa taban sıfırdan başlasın
+
+            if (dt > 0)
+            {
+                DownBytesPerSec = Math.Max(0, dRx / dt - smbRx);
+                UpBytesPerSec = Math.Max(0, dTx / dt - smbTx);
+            }
+            _lastStamp = now; _lastAdapter = adapterName;
         }
+
+        static bool IsVpnLike(NetworkInterface ni)
+        {
+            string d = (ni.Description ?? "") + " " + (ni.Name ?? "");
+            return d.IndexOf("VPN", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                   d.IndexOf("TAP-", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                   d.IndexOf("WireGuard", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                   d.IndexOf("TUN", StringComparison.Ordinal) >= 0 ||
+                   d.IndexOf("Wintun", StringComparison.OrdinalIgnoreCase) >= 0;
+        }
+
+        public void DisposeResources() { if (_smb != null) { _smb.Dispose(); _smb = null; } }
 
         /// <summary>Hepsi ondalık (1000 tabanlı): 100 Mbit/s = 12,5 MByte/s.</summary>
         public static double Convert(double bytesPerSec, SpeedUnit u)
