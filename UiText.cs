@@ -66,7 +66,7 @@ namespace TaskbarMeterBand
             {"Sütun geçmişi","Column history"},{"Halka","Ring"},{"Yarım daire","Semicircle"},
             {"Sola","Left"},{"Ortala","Center"},{"Sağa","Right"},{"Varsayılan","Default"},{"Otomatik","Automatic"},
             {"Bandı göster","Show meter"},{"Ayarlar...","Settings..."},{"Windows ile başlat","Start with Windows"},
-            {"Kaldır...","Uninstall..."},{"Çıkış","Exit"},{"Kaldır","Uninstall"}
+            {"Kaldır...","Uninstall..."},{"Çıkış","Exit"},{"Kaldır","Uninstall"},
             {"Sıra numarası (küçük sayı daha solda: 1 = en solda, 3 = en sağda)","Order (lower number appears farther left: 1 = leftmost, 3 = rightmost)"},
             {"Parlama yarıçapı (piksel)","Glow radius (pixels)"},{"Parlama gücü (0-100)","Glow strength (0-100)"},
             {"1. renk yüzdesi (bu seviyeye kadar sabit)","Color 1 percentage (held constant up to this level)"},
@@ -96,7 +96,7 @@ namespace TaskbarMeterBand
             {"Bant üzerinde fare tekerleğini yukarı kaydırınca Windows sesi bu kadar artar, aşağı kaydırınca bu kadar azalır (yüzde puanı).","How much Windows volume changes (percentage points) when scrolling the mouse wheel over the meter."},
             {"Açıkken ağdaki paylaşım klasörlerine kopyalanan/taşınan dosyaların (SMB) trafiği indirme/yükleme hızına katılmaz. Kapalıyken ağ kartının tüm trafiği sayılır. Yalnızca SMB düşülür; FTP gibi diğer yerel ağ trafiği hâlâ sayılır.","When enabled, SMB file copies to/from network shares are excluded from download/upload speeds. Other network traffic, such as FTP, is still counted."},
             {"Açıkken sayılar ve barlar yeni değere sıçramadan akıcı biçimde yaklaşır.","When enabled, numbers and bars smoothly approach new values instead of jumping."},
-            {"Bir göstergede hem tek tık hem çift tık eylemi varsa, çift tık olup olmadığını anlamak için tek tık bu kadar bekletilir. 150-1000.","If both single-click and double-click actions are assigned, the single click waits this long to determine whether a double-click follows. 150-1000."}
+            {"Bir göstergede hem tek tık hem çift tık eylemi varsa, çift tık olup olmadığını anlamak için tek tık bu kadar bekletilir. 150-1000.","If both single-click and double-click actions are assigned, the single click waits this long to determine whether a double-click follows. 150-1000."},
             {"ön ayarı silinsin mi?","delete this preset?"},{"zaten var. Üzerine yazılsın mı?","already exists. Overwrite it?"},
             {"Kaydedilemedi: ","Could not save: "},{"Okunamadı: ","Could not read: "},{"Dışa aktarılamadı: ","Could not export: "},
             {"Bu dosya geçerli bir ayar dosyası değil ya da başka bir sürümden.","This file is not a valid settings file or belongs to another version."},
