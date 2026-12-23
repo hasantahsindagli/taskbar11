@@ -103,6 +103,11 @@ namespace TaskbarMeterBand
             {"Bu dosya geçerli bir ayar dosyası değil ya da başka bir sürümden.","This file is not a valid settings file or belongs to another version."},
             {"Görünüm ayarları varsayılana döndürülsün mü? (Ses cihazı, ağ bağdaştırıcısı ve ölçüm aralığı korunur.)","Restore appearance settings to defaults? (Audio device, network adapter and sampling interval will be preserved.)"},
             
+            {"Taskbar Meter kaldırılsın mı?\n\n","Do you want to uninstall Taskbar Meter?\n\n"},
+            {"Evet: bant kaldırılır, \"Windows ile başlat\" kapatılır ve Setting klasörü (ayarlar, günlükler, kanca kopyaları) silinir. ","Yes: the meter is removed, Start with Windows is disabled, and the Setting folder (settings, logs and hook copies) is deleted. "},
+            {"Kanca DLL'inin Explorer'dan tamamen çıkması için Windows Gezgini birkaç saniyeliğine yeniden başlatılır.\n\n","Windows Explorer will restart briefly so the hook DLL can be fully unloaded.\n\n"},
+            {"Hayır: bant kaldırılır ve başlatma kaydı silinir, ayarlar korunur.\n\n","No: the meter is removed and the startup entry is deleted, but settings are kept.\n\n"},
+            {"Exe dosyasının kendisini siz silersiniz.","You must delete the EXE file yourself."}
         };
 
         public static PropertyDescriptor Localize(PropertyDescriptor property, AppSettings settings)
