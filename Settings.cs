@@ -586,7 +586,8 @@ namespace TaskbarMeterBand
         PropertyDescriptorCollection ICustomTypeDescriptor.GetProperties(Attribute[] attributes)
         {
             var all = TypeDescriptor.GetProperties(this, attributes, true);
-            var keep = all.Cast<PropertyDescriptor>().Where(p => !IsHidden(p.Name)).ToArray();
+            var keep = all.Cast<PropertyDescriptor>().Where(p => !IsHidden(p.Name))
+                .Select(p => UiText.Localize(p, AppSettings.Current)).ToArray();
             return new PropertyDescriptorCollection(keep);
         }
 
@@ -605,21 +606,45 @@ namespace TaskbarMeterBand
         object ICustomTypeDescriptor.GetPropertyOwner(PropertyDescriptor pd) => this;
     }
 
-    public class AppSettings
+    public class AppSettings : ICustomTypeDescriptor
     {
         const int CurrentVersion = 3;
 
         [Browsable(false)]
         public int Version { get; set; } = 0;
 
+        // UI language is additive: older settings files safely default to Turkish.
+        [Browsable(false)]
+        public string UiLanguage { get; set; } = "tr";
+
         // Eski ayar dosyalarında olmayan yeni üyeler için varsayılanlar
         [OnDeserializing]
         void OnDeserializing(StreamingContext context)
         {
             VolumeStep = 2;
+            UiLanguage = "tr";
             SmoothAnimation = true;
             ClickWaitMs = 350;
         }
+
+        PropertyDescriptorCollection ICustomTypeDescriptor.GetProperties(Attribute[] attributes)
+        {
+            var all = TypeDescriptor.GetProperties(this, attributes, true);
+            var visible = all.Cast<PropertyDescriptor>().Where(p => p.IsBrowsable)
+                .Select(p => UiText.Localize(p, this)).ToArray();
+            return new PropertyDescriptorCollection(visible);
+        }
+        PropertyDescriptorCollection ICustomTypeDescriptor.GetProperties() => ((ICustomTypeDescriptor)this).GetProperties(null);
+        AttributeCollection ICustomTypeDescriptor.GetAttributes() => TypeDescriptor.GetAttributes(this, true);
+        string ICustomTypeDescriptor.GetClassName() => TypeDescriptor.GetClassName(this, true);
+        string ICustomTypeDescriptor.GetComponentName() => TypeDescriptor.GetComponentName(this, true);
+        TypeConverter ICustomTypeDescriptor.GetConverter() => TypeDescriptor.GetConverter(this, true);
+        EventDescriptor ICustomTypeDescriptor.GetDefaultEvent() => TypeDescriptor.GetDefaultEvent(this, true);
+        PropertyDescriptor ICustomTypeDescriptor.GetDefaultProperty() => TypeDescriptor.GetDefaultProperty(this, true);
+        object ICustomTypeDescriptor.GetEditor(Type editorBaseType) => TypeDescriptor.GetEditor(this, editorBaseType, true);
+        EventDescriptorCollection ICustomTypeDescriptor.GetEvents(Attribute[] attributes) => TypeDescriptor.GetEvents(this, attributes, true);
+        EventDescriptorCollection ICustomTypeDescriptor.GetEvents() => TypeDescriptor.GetEvents(this, true);
+        object ICustomTypeDescriptor.GetPropertyOwner(PropertyDescriptor pd) => this;
 
         // Ayar penceresinin son boyutu/konumu (W = 0: henüz kaydedilmedi)
         [Browsable(false)] public int SettingsX { get; set; }
