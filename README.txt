@@ -50,12 +50,12 @@ WINDOWS 11 - XAML KANCASI (v11)
     sag tik olaylari kancadan exe'ye geri gelir.
   - Kanca DLL'i Explorer icinde calisir. Her sey "fail-closed": agac beklenenden farkliysa gorev cubuguna dokunmaz.
   - Cikis: bandi ve ayrilan alani temiz kaldirir. Explorer yeniden baslarsa exe DLL'i tekrar yukler.
-  - Guncelleme: exe ve DLL'i degistirip exe'yi yeniden baslatin. Exe, DLL'i icerigine gore adlandirip Setting\hook\ altina kopyalar;
+  - Guncelleme: exe ve DLL'i degistirip exe'yi yeniden baslatin. Exe, DLL'i icerigine gore adlandirip %LOCALAPPDATA%\TaskbarMeter\hook\ altina kopyalar (Explorer bu kopyayi kilitler; uygulama klasoru kilitsiz kalir);
     yeni surum farkli adla yuklenir, eski kanca kendini sokup ceker. Explorer'i yeniden baslatmak gerekmez.
     (Eski surumden ilk gecis: bir kez Windows Gezgini'ni yeniden baslatin, yoksa iki bant gorunur.)
   - Kaldirma: tepsi menusu > Kaldir... (bandi soker, baslatma kaydini siler, istenirse Setting klasorunu de siler).
-  - Kanca gunlugu: <exe klasoru>\Setting\hook-log.txt  (ilk takilista gorev cubugu agacinin dokumu "AGAC" satirlari da yazilir)
-  - Sorun olursa Setting\log.txt ve Setting\hook-log.txt dosyalarini gonderin.
+  - Kanca gunlugu: %LOCALAPPDATA%\TaskbarMeter\hook-log.txt  (ilk takilista gorev cubugu agacinin dokumu "AGAC" satirlari da yazilir)
+  - Sorun olursa Setting\log.txt ve %LOCALAPPDATA%\TaskbarMeter\hook-log.txt dosyalarini gonderin.
   - Yalnizca x64 ve ana monitordeki gorev cubugu.
 
 
@@ -89,3 +89,10 @@ YENI (v15)
     Varsayilan konum rakamlarin dikey ortasidir; X/Y ile ince ayar yapilir.
   - Bant menusu artik tiklanan monitorun icinde acilir (alttaki monitore tasmaz).
   - Ayar penceresi son boyut/konumunu hatirlar; onizleme bandi ortalar.
+
+YENI (v16)
+  - Cikis yapip hemen yeniden acinca yeni kopya artik eski kopyanin kapanmasini (en cok 8 sn) bekler; eskiden sessizce hic acilmayabiliyordu.
+    Cikis adimlari Setting\log.txt'ye "Cikis basladi / tamamlandi" olarak yazilir.
+  - Kanca DLL kopyalari exe klasoru yerine %LOCALAPPDATA%\TaskbarMeter\hook altina yazilir. Windows Gezgini yuklu DLL'i kilitler;
+    bu yuzden uygulama klasoru (exe, Setting) artik silinebilir/degistirilebilir. Kopyalar yalnizca Gezgini yeniden baslatinca
+    (veya "Kaldir..." ile) silinebilir. Eski surumlerin Setting\hook kopyalari acilista temizlenir.

@@ -643,7 +643,7 @@ namespace TaskbarMeterBand
         {
             var r = MessageBox.Show(
                 UiText.T("Taskbar Meter kaldırılsın mı?\n\n", _s) +
-                UiText.T("Evet: bant kaldırılır, \"Windows ile başlat\" kapatılır ve Setting klasörü (ayarlar, günlükler, kanca kopyaları) silinir. ", _s) +
+                UiText.T("Evet: bant kaldırılır, \"Windows ile başlat\" kapatılır ve Setting klasörü (ayarlar, günlükler) ile kanca kopyaları (%LOCALAPPDATA%\\TaskbarMeter) silinir. ", _s) +
                 UiText.T("Kanca DLL'inin Explorer'dan tamamen çıkması için Windows Gezgini birkaç saniyeliğine yeniden başlatılır.\n\n", _s) +
                 UiText.T("Hayır: bant kaldırılır ve başlatma kaydı silinir, ayarlar korunur.\n\n", _s) +
                 UiText.T("Exe dosyasının kendisini siz silersiniz.", _s),
@@ -656,7 +656,7 @@ namespace TaskbarMeterBand
                 try
                 {
                     string cmd = "/c ping -n 3 127.0.0.1 >nul & taskkill /f /im explorer.exe >nul 2>&1 & ping -n 3 127.0.0.1 >nul & rmdir /s /q \"" +
-                                 AppPaths.Dir + "\" & start \"\" explorer.exe";
+                                 AppPaths.Dir + "\" & rmdir /s /q \"" + HookBridge.DataDir + "\" & start \"\" explorer.exe";
                     System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("cmd.exe", cmd) { CreateNoWindow = true, UseShellExecute = false });
                 }
                 catch (Exception ex) { Log.Write("Temizlik komutu başlatılamadı: " + ex.Message); }
@@ -668,6 +668,7 @@ namespace TaskbarMeterBand
         {
             try
             {
+                Log.Write("Çıkış başladı");
                 _timer.Stop();
                 _scanner.Stop();
                 if (_bridge != null) { _bridge.Shutdown(); }   // Explorer'daki bandı ve ayrılan alanı kaldır
@@ -679,6 +680,7 @@ namespace TaskbarMeterBand
                 _sink.DestroyHandle();
             }
             catch (Exception ex) { Log.Write("Çıkış hatası: " + ex.Message); }
+            Log.Write("Çıkış tamamlandı");
             ExitThread();
         }
 

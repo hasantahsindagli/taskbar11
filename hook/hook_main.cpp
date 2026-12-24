@@ -23,6 +23,8 @@ static void InitLogPath() {
     std::wstring dir;
     // exe, DLL'i <exe klasoru>\Setting\hook altina kopyalar: gunluk <exe klasoru>\Setting\hook-log.txt olsun
     if (base.size() > 13 && _wcsicmp(base.c_str() + base.size() - 13, L"\\Setting\\hook") == 0) dir = base.substr(0, base.size() - 5);
+    // yeni konum: %LOCALAPPDATA%\\TaskbarMeter\\hook -> gunluk %LOCALAPPDATA%\\TaskbarMeter\\hook-log.txt
+    else if (base.size() > 18 && _wcsicmp(base.c_str() + base.size() - 18, L"\\TaskbarMeter\\hook") == 0) dir = base.substr(0, base.size() - 5);
     else dir = base + L"\\Setting";
     CreateDirectoryW(dir.c_str(), nullptr);
     g_logPath = dir + L"\\hook-log.txt";

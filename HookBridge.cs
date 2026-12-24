@@ -171,6 +171,30 @@ namespace TaskbarMeterBand
 
         // ---- Sürümlü DLL: exe yanındaki DLL, içeriğinin özetiyle adlandırılıp Setting\hook altına kopyalanır.
         // Böylece yeni sürüm farklı adla yüklenir (eski DLL Explorer'da kilitli kalsa da); eski kanca kendini söker.
+        public static string DataDir
+        {
+            get
+            {
+                string b = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
+                return string.IsNullOrEmpty(b) ? Path.Combine(AppPaths.Dir, "hook-data") : Path.Combine(b, "TaskbarMeter");
+            }
+        }
+        static string HookDir { get { return Path.Combine(DataDir, "hook"); } }
+
+        /// <summary>Eski sürümlerin exe yanındaki Setting\hook kopyalarını (Explorer'da yüklü değillerse) siler.</summary>
+        static void CleanLegacyCopies()
+        {
+            try
+            {
+                string old = Path.Combine(AppPaths.Dir, "hook");
+                if (!Directory.Exists(old)) return;
+                foreach (var f in Directory.GetFiles(old, "TaskbarMeterHook.*.dll"))
+                    try { File.Delete(f); } catch { }
+                try { Directory.Delete(old); } catch { }
+            }
+            catch { }
+        }
+
         string _prepSrc, _prepPath;
         uint _prepId;
         DateTime _prepStamp;
@@ -189,8 +213,11 @@ namespace TaskbarMeterBand
             string target = src;
             try
             {
-                string dir = Path.Combine(AppPaths.Dir, "hook");
+                // Kopyalar exe klasöründe değil %LOCALAPPDATA%\TaskbarMeter\hook altında durur: Explorer yüklü DLL'i kilitler,
+                // böylece uygulama klasörü (exe, Setting) kilitsiz kalır ve silinip yenisiyle değiştirilebilir.
+                string dir = HookDir;
                 Directory.CreateDirectory(dir);
+                CleanLegacyCopies();
                 string name = "TaskbarMeterHook." + id.ToString("x8") + ".dll";
                 target = Path.Combine(dir, name);
                 if (!File.Exists(target)) File.WriteAllBytes(target, data);
