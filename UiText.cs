@@ -10,7 +10,7 @@ namespace TaskbarMeterBand
         static readonly Dictionary<string, string> En = new Dictionary<string, string>(StringComparer.Ordinal)
         {
             {"Dil","Language"},{"Boş iz rengi","Track color"},{"Fare tekerleği ses kademesi (her tık, 1-100)","Mouse-wheel volume step (per notch, 1-100)"},{"Genel","General"},{"Ses","Audio"},{"İndirme","Download"},{"Yükleme","Upload"},
-            {"Veri","Data"},{"Alan","Layout"},{"Yazı","Text"},{"Düzen","Arrangement"},{"Görünüm","Appearance"},{"Kaynaklar","Sources"},
+            {"Veri","Data"},{"Alan","Area"},{"Ağ","Network"},{"Yazı","Text"},{"Düzen","Layout"},{"Görünüm","Appearance"},{"Kaynaklar","Sources"},
             {"İnternet hızı","Internet speed"},{"Fare eylemleri","Mouse actions"},{"Sessiz durumu","Muted state"},{"Ses algılama","Audio activity"},
             {"Göster","Show"},{"Gösterilecek veri","Displayed metric"},{"Genişlik (piksel)","Width (pixels)"},
             {"Font","Font"},{"Yazı boyutu","Text size"},{"Kalın","Bold"},{"Yazı rengi","Text color"},

@@ -1,10 +1,10 @@
 TaskbarMeter - gorev cubuguna gomulen ses / indirme / yukleme gostergesi (Windows 10 ve Windows 11)
 Win10: ayri bir exe, Explorer'a DLL yuklenmez. Win11 (v11): exe + TaskbarMeterHook.dll (Explorer'a yuklenir, asagiya bakin).
 Sistem tepsisinde simgesi vardir.
-Arayuz Turkce ve English dillerini destekler; dil Ayarlar penceresinden degistirilebilir (varsayilan: Turkce).
+Arayuz Turkce ve English dillerini destekler; dil Ayarlar penceresinden degistirilebilir (varsayilan: Windows dili Turkce ise Turkce, degilse English).
 
 KURULUM
-  1. GitHub Actions > build > Artifacts bolumunden TaskbarMeter-Windows-x64.zip paketini indirin
+  1. GitHub Releases sayfasindan (veya Actions > build > Artifacts bolumunden) TaskbarMeter-Windows-x64.zip paketini indirin
   2. ZIP dosyasini istediginiz klasore cikarin (TaskbarMeter.exe ve TaskbarMeterHook.dll ayni klasorde kalmali)
   3. TaskbarMeter.exe dosyasini calistirin (yonetici izni gerekmez)
   4. Tepsi simgesine sag tik -> "Windows ile baslat" isaretleyin (istege bagli)
