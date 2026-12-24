@@ -216,7 +216,7 @@ namespace TaskbarMeterBand
             i = ((i + dir) % names.Count + names.Count) % names.Count;
             _s.Adapter = names[i];
             _s.SaveSoon();
-            ShowToast("Ağ: " + names[i]);
+            ShowToast(UiText.T("Ağ", _s) + ": " + names[i]);
         }
 
         void CycleAudio(int dir)
@@ -228,7 +228,7 @@ namespace TaskbarMeterBand
                 if (n == cur) return;
                 _s.AudioDevice = n;
                 _s.SaveSoon();
-                ShowToast("Ses: " + n);
+                ShowToast(UiText.T("Ses", _s) + ": " + n);
             });
         }
 

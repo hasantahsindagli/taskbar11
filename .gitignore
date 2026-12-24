@@ -1,0 +1,17 @@
+# Build output
+bin/
+obj/
+out/
+hook/build/
+*.zip
+
+# Visual Studio
+.vs/
+*.user
+*.suo
+
+# Runtime data created next to the exe
+Setting/
+settings.xml
+settings.xml.bak
+hook-log.txt

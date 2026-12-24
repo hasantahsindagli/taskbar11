@@ -638,7 +638,7 @@ namespace TaskbarMeterBand
 
         // UI language is additive: older settings files safely default to Turkish.
         [Browsable(false)]
-        public string UiLanguage { get; set; } = "tr";
+        public string UiLanguage { get; set; } = System.Globalization.CultureInfo.CurrentUICulture.TwoLetterISOLanguageName == "tr" ? "tr" : "en";
 
         // Eski ayar dosyalarında olmayan yeni üyeler için varsayılanlar
         [OnDeserializing]
